@@ -1,22 +1,36 @@
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
+import { router } from 'expo-router';
+
+import { supabase } from '../../lib/supabase';
+
 export default function ProfileScreen() {
+  async function signOut() {
+    await supabase.auth.signOut();
+
+    router.push('/dev-login');
+  }
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
     >
       <View style={styles.avatar}>
-        <Text style={styles.avatarText}>K</Text>
+        <Text style={styles.avatarText}>
+          K
+        </Text>
       </View>
 
-      <Text style={styles.name}>Your Profile</Text>
+      <Text style={styles.name}>
+        Your Profile
+      </Text>
 
       <Text style={styles.school}>
         George Mason University
@@ -24,42 +38,85 @@ export default function ProfileScreen() {
 
       <View style={styles.stats}>
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>🔥 7</Text>
-          <Text style={styles.statLabel}>Day streak</Text>
+          <Text style={styles.statNumber}>
+            🔥 7
+          </Text>
+
+          <Text style={styles.statLabel}>
+            Day streak
+          </Text>
         </View>
 
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>18</Text>
-          <Text style={styles.statLabel}>Goals</Text>
+          <Text style={styles.statNumber}>
+            18
+          </Text>
+
+          <Text style={styles.statLabel}>
+            Goals
+          </Text>
         </View>
 
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>🎁 11</Text>
-          <Text style={styles.statLabel}>Treats</Text>
+          <Text style={styles.statNumber}>
+            🎁 11
+          </Text>
+
+          <Text style={styles.statLabel}>
+            Treats
+          </Text>
         </View>
       </View>
 
-      <TouchableOpacity style={styles.option}>
+      <TouchableOpacity
+        style={styles.option}
+        onPress={() =>
+          router.push('/dev-login')
+        }
+      >
+        <Text style={styles.optionText}>
+          🔐 Development Login
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.option}
+      >
         <Text style={styles.optionText}>
           📅 Connect Calendar
         </Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.option}>
+      <TouchableOpacity
+        style={styles.option}
+      >
         <Text style={styles.optionText}>
           🔒 Privacy & Map Visibility
         </Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.option}>
+      <TouchableOpacity
+        style={styles.option}
+      >
         <Text style={styles.optionText}>
           🎓 George Mason University
         </Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.option}>
+      <TouchableOpacity
+        style={styles.option}
+      >
         <Text style={styles.optionText}>
           ⚙️ Settings
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.signOutButton}
+        onPress={signOut}
+      >
+        <Text style={styles.signOutText}>
+          Sign Out
         </Text>
       </TouchableOpacity>
     </ScrollView>
@@ -75,6 +132,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingTop: 80,
+    paddingBottom: 40,
     alignItems: 'center',
   },
 
@@ -97,6 +155,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     marginTop: 14,
+    color: '#111827',
   },
 
   school: {
@@ -123,6 +182,7 @@ const styles = StyleSheet.create({
   statNumber: {
     fontSize: 19,
     fontWeight: '700',
+    color: '#111827',
   },
 
   statLabel: {
@@ -143,5 +203,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#111827',
     fontWeight: '500',
+  },
+
+  signOutButton: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#DC2626',
+    borderRadius: 14,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+
+  signOutText: {
+    color: '#DC2626',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
