@@ -26,6 +26,7 @@ type Task = {
   id: string;
   title: string;
   completed: boolean;
+  completed_at: string | null;
 };
 
 type Goal = {
@@ -33,39 +34,59 @@ type Goal = {
   title: string;
   deadline: string;
   treat: string;
+  completed_at: string | null;
+  treat_earned_at: string | null;
   tasks: Task[];
 };
 
 export default function GoalsScreen() {
   const [goals, setGoals] = useState<Goal[]>([]);
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] =
+    useState(true);
+
+  const [refreshing, setRefreshing] =
+    useState(false);
 
   const [showGoalModal, setShowGoalModal] =
     useState(false);
 
-  const [showGoalDetails, setShowGoalDetails] =
-    useState(false);
+  const [
+    showGoalDetails,
+    setShowGoalDetails,
+  ] = useState(false);
 
-  const [selectedGoalId, setSelectedGoalId] =
-    useState<string | null>(null);
+  const [
+    selectedGoalId,
+    setSelectedGoalId,
+  ] = useState<string | null>(null);
 
-  const [newGoalTitle, setNewGoalTitle] =
+  const [
+    newGoalTitle,
+    setNewGoalTitle,
+  ] = useState('');
+
+  const [
+    newDeadline,
+    setNewDeadline,
+  ] = useState<Date | null>(null);
+
+  const [
+    showDatePicker,
+    setShowDatePicker,
+  ] = useState(false);
+
+  const [newTreat, setNewTreat] =
     useState('');
 
-  const [newDeadline, setNewDeadline] =
-    useState<Date | null>(null);
+  const [newTask, setNewTask] =
+    useState('');
 
-  const [showDatePicker, setShowDatePicker] =
-    useState(false);
-
-  const [newTreat, setNewTreat] = useState('');
-  const [newTask, setNewTask] = useState('');
-
-  const selectedGoal = goals.find(
-    (goal) => goal.id === selectedGoalId
-  );
+  const selectedGoal =
+    goals.find(
+      (goal) =>
+        goal.id === selectedGoalId
+    );
 
   useEffect(() => {
     checkUserAndLoadGoals();
@@ -74,105 +95,135 @@ export default function GoalsScreen() {
   async function checkUserAndLoadGoals() {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } =
+      await supabase.auth.getUser();
 
     if (!user) {
       setLoading(false);
 
-      Alert.alert(
-        'Sign in required',
-        'Please sign in before using your goals.',
-        [
-          {
-            text: 'Sign In',
-            onPress: () =>
-              router.push('/dev-login'),
-          },
-        ]
-      );
-
+      router.replace('/login');
       return;
     }
 
-    await loadGoals();
+    await loadGoals(true);
   }
 
   function formatDate(date: Date) {
-    return date.toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  }
-
-  function formatDatabaseDate(dateString: string) {
-    const parts = dateString.split('-');
-
-    const year = Number(parts[0]);
-    const month = Number(parts[1]) - 1;
-    const day = Number(parts[2]);
-
-    const date = new Date(
-      year,
-      month,
-      day
+    return date.toLocaleDateString(
+      'en-US',
+      {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      }
     );
-
-    return formatDate(date);
   }
 
-  function dateToDatabaseString(date: Date) {
-    const year = date.getFullYear();
+  function formatDatabaseDate(
+    dateString: string
+  ) {
+    const parts =
+      dateString.split('-');
 
-    const month = String(
-      date.getMonth() + 1
-    ).padStart(2, '0');
+    const year =
+      Number(parts[0]);
 
-    const day = String(
-      date.getDate()
-    ).padStart(2, '0');
+    const month =
+      Number(parts[1]) - 1;
+
+    const day =
+      Number(parts[2]);
+
+    return formatDate(
+      new Date(
+        year,
+        month,
+        day
+      )
+    );
+  }
+
+  function dateToDatabaseString(
+    date: Date
+  ) {
+    const year =
+      date.getFullYear();
+
+    const month =
+      String(
+        date.getMonth() + 1
+      ).padStart(2, '0');
+
+    const day =
+      String(
+        date.getDate()
+      ).padStart(2, '0');
 
     return `${year}-${month}-${day}`;
   }
 
-  function getGoalProgress(goal: Goal) {
+  function getGoalProgress(
+    goal: Goal
+  ) {
     if (goal.tasks.length === 0) {
       return 0;
     }
 
     const completedTasks =
       goal.tasks.filter(
-        (task) => task.completed
+        (task) =>
+          task.completed
       ).length;
 
     return Math.round(
-      (completedTasks /
-        goal.tasks.length) *
-        100
+      (
+        completedTasks /
+        goal.tasks.length
+      ) * 100
     );
   }
 
-  async function loadGoals() {
+  async function loadGoals(
+    showLoading = false
+  ) {
     try {
-      setLoading(true);
+      if (showLoading) {
+        setLoading(true);
+      }
 
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } =
+        await supabase.auth.getUser();
 
       if (!user) {
+        router.replace('/login');
         return;
       }
 
       const {
         data: goalData,
         error: goalError,
-      } = await supabase
-        .from('goals')
-        .select('*')
-        .order('created_at', {
-          ascending: false,
-        });
+      } =
+        await supabase
+          .from('goals')
+          .select(
+            `
+            id,
+            title,
+            deadline,
+            treat,
+            completed_at,
+            treat_earned_at,
+            created_at
+            `
+          )
+          .order(
+            'created_at',
+            {
+              ascending: false,
+            }
+          );
 
       if (goalError) {
         throw goalError;
@@ -181,12 +232,25 @@ export default function GoalsScreen() {
       const {
         data: taskData,
         error: taskError,
-      } = await supabase
-        .from('tasks')
-        .select('*')
-        .order('created_at', {
-          ascending: true,
-        });
+      } =
+        await supabase
+          .from('tasks')
+          .select(
+            `
+            id,
+            goal_id,
+            title,
+            completed,
+            completed_at,
+            created_at
+            `
+          )
+          .order(
+            'created_at',
+            {
+              ascending: true,
+            }
+          );
 
       if (taskError) {
         throw taskError;
@@ -196,20 +260,43 @@ export default function GoalsScreen() {
         (goalData ?? []).map(
           (goal) => ({
             id: goal.id,
-            title: goal.title,
-            deadline: goal.deadline,
-            treat: goal.treat,
 
-            tasks: (taskData ?? [])
-              .filter(
-                (task) =>
-                  task.goal_id === goal.id
-              )
-              .map((task) => ({
-                id: task.id,
-                title: task.title,
-                completed: task.completed,
-              })),
+            title:
+              goal.title,
+
+            deadline:
+              goal.deadline,
+
+            treat:
+              goal.treat,
+
+            completed_at:
+              goal.completed_at,
+
+            treat_earned_at:
+              goal.treat_earned_at,
+
+            tasks:
+              (taskData ?? [])
+                .filter(
+                  (task) =>
+                    task.goal_id ===
+                    goal.id
+                )
+                .map(
+                  (task) => ({
+                    id: task.id,
+
+                    title:
+                      task.title,
+
+                    completed:
+                      task.completed,
+
+                    completed_at:
+                      task.completed_at,
+                  })
+                ),
           })
         );
 
@@ -227,11 +314,14 @@ export default function GoalsScreen() {
 
   async function refreshGoals() {
     setRefreshing(true);
-    await loadGoals();
+
+    await loadGoals(false);
   }
 
   async function createGoal() {
-    if (!newGoalTitle.trim()) {
+    if (
+      !newGoalTitle.trim()
+    ) {
       Alert.alert(
         'Goal required',
         'Please enter a name for your goal.'
@@ -260,31 +350,34 @@ export default function GoalsScreen() {
 
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } =
+      await supabase.auth.getUser();
 
     if (!user) {
-      Alert.alert(
-        'Not signed in',
-        'Please sign in again.'
-      );
-
-      router.push('/dev-login');
+      router.replace('/login');
       return;
     }
 
-    const { data, error } =
+    const {
+      data,
+      error,
+    } =
       await supabase
         .from('goals')
         .insert({
-          user_id: user.id,
-          title: newGoalTitle.trim(),
+          user_id:
+            user.id,
+
+          title:
+            newGoalTitle.trim(),
 
           deadline:
             dateToDatabaseString(
               newDeadline
             ),
 
-          treat: newTreat.trim(),
+          treat:
+            newTreat.trim(),
         })
         .select()
         .single();
@@ -300,29 +393,51 @@ export default function GoalsScreen() {
 
     const newGoal: Goal = {
       id: data.id,
-      title: data.title,
-      deadline: data.deadline,
-      treat: data.treat,
+
+      title:
+        data.title,
+
+      deadline:
+        data.deadline,
+
+      treat:
+        data.treat,
+
+      completed_at:
+        data.completed_at,
+
+      treat_earned_at:
+        data.treat_earned_at,
+
       tasks: [],
     };
 
-    setGoals((currentGoals) => [
-      newGoal,
-      ...currentGoals,
-    ]);
+    setGoals(
+      (currentGoals) => [
+        newGoal,
+        ...currentGoals,
+      ]
+    );
 
     setNewGoalTitle('');
     setNewDeadline(null);
     setNewTreat('');
     setShowDatePicker(false);
-
     setShowGoalModal(false);
   }
 
-  function openGoal(goalId: string) {
-    setSelectedGoalId(goalId);
+  function openGoal(
+    goalId: string
+  ) {
+    setSelectedGoalId(
+      goalId
+    );
+
     setNewTask('');
-    setShowGoalDetails(true);
+
+    setShowGoalDetails(
+      true
+    );
   }
 
   async function addTask() {
@@ -336,20 +451,31 @@ export default function GoalsScreen() {
 
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } =
+      await supabase.auth.getUser();
 
     if (!user) {
       return;
     }
 
-    const { data, error } =
+    const {
+      data,
+      error,
+    } =
       await supabase
         .from('tasks')
         .insert({
-          goal_id: selectedGoalId,
-          user_id: user.id,
-          title: newTask.trim(),
-          completed: false,
+          goal_id:
+            selectedGoalId,
+
+          user_id:
+            user.id,
+
+          title:
+            newTask.trim(),
+
+          completed:
+            false,
         })
         .select()
         .single();
@@ -363,28 +489,40 @@ export default function GoalsScreen() {
       return;
     }
 
-    setGoals((currentGoals) =>
-      currentGoals.map((goal) => {
-        if (
-          goal.id !== selectedGoalId
-        ) {
-          return goal;
-        }
+    setGoals(
+      (currentGoals) =>
+        currentGoals.map(
+          (goal) => {
+            if (
+              goal.id !==
+              selectedGoalId
+            ) {
+              return goal;
+            }
 
-        return {
-          ...goal,
+            return {
+              ...goal,
 
-          tasks: [
-            ...goal.tasks,
-            {
-              id: data.id,
-              title: data.title,
-              completed:
-                data.completed,
-            },
-          ],
-        };
-      })
+              tasks: [
+                ...goal.tasks,
+
+                {
+                  id:
+                    data.id,
+
+                  title:
+                    data.title,
+
+                  completed:
+                    data.completed,
+
+                  completed_at:
+                    data.completed_at,
+                },
+              ],
+            };
+          }
+        )
     );
 
     setNewTask('');
@@ -400,11 +538,16 @@ export default function GoalsScreen() {
     const currentGoal =
       goals.find(
         (goal) =>
-          goal.id === selectedGoalId
+          goal.id ===
+          selectedGoalId
       );
 
+    if (!currentGoal) {
+      return;
+    }
+
     const currentTask =
-      currentGoal?.tasks.find(
+      currentGoal.tasks.find(
         (task) =>
           task.id === taskId
       );
@@ -416,14 +559,29 @@ export default function GoalsScreen() {
     const newCompletedValue =
       !currentTask.completed;
 
+    const willCompleteGoal =
+      newCompletedValue &&
+      currentGoal.tasks.every(
+        (task) =>
+          task.id === taskId
+            ? true
+            : task.completed
+      );
+
+    const treatWasAlreadyEarned =
+      !!currentGoal.treat_earned_at;
+
     const { error } =
-      await supabase
-        .from('tasks')
-        .update({
-          completed:
+      await supabase.rpc(
+        'set_task_completion',
+        {
+          p_task_id:
+            taskId,
+
+          p_completed:
             newCompletedValue,
-        })
-        .eq('id', taskId);
+        }
+      );
 
     if (error) {
       Alert.alert(
@@ -434,35 +592,17 @@ export default function GoalsScreen() {
       return;
     }
 
-    setGoals((currentGoals) =>
-      currentGoals.map((goal) => {
-        if (
-          goal.id !== selectedGoalId
-        ) {
-          return goal;
-        }
+    await loadGoals(false);
 
-        return {
-          ...goal,
-
-          tasks: goal.tasks.map(
-            (task) => {
-              if (
-                task.id !== taskId
-              ) {
-                return task;
-              }
-
-              return {
-                ...task,
-                completed:
-                  newCompletedValue,
-              };
-            }
-          ),
-        };
-      })
-    );
+    if (
+      willCompleteGoal &&
+      !treatWasAlreadyEarned
+    ) {
+      Alert.alert(
+        'TREAT unlocked! 🎉',
+        currentGoal.treat
+      );
+    }
   }
 
   function deleteGoal(
@@ -481,38 +621,49 @@ export default function GoalsScreen() {
           text: 'Delete',
           style: 'destructive',
 
-          onPress: async () => {
-            const { error } =
-              await supabase
-                .from('goals')
-                .delete()
-                .eq('id', goalId);
+          onPress:
+            async () => {
+              const {
+                error,
+              } =
+                await supabase
+                  .from(
+                    'goals'
+                  )
+                  .delete()
+                  .eq(
+                    'id',
+                    goalId
+                  );
 
-            if (error) {
-              Alert.alert(
-                'Could not delete goal',
-                error.message
+              if (error) {
+                Alert.alert(
+                  'Could not delete goal',
+                  error.message
+                );
+
+                return;
+              }
+
+              setGoals(
+                (
+                  currentGoals
+                ) =>
+                  currentGoals.filter(
+                    (goal) =>
+                      goal.id !==
+                      goalId
+                  )
               );
 
-              return;
-            }
+              setShowGoalDetails(
+                false
+              );
 
-            setGoals(
-              (currentGoals) =>
-                currentGoals.filter(
-                  (goal) =>
-                    goal.id !== goalId
-                )
-            );
-
-            setShowGoalDetails(
-              false
-            );
-
-            setSelectedGoalId(
-              null
-            );
-          },
+              setSelectedGoalId(
+                null
+              );
+            },
         },
       ]
     );
@@ -530,7 +681,11 @@ export default function GoalsScreen() {
           color="#006633"
         />
 
-        <Text style={styles.loadingText}>
+        <Text
+          style={
+            styles.loadingText
+          }
+        >
           Loading goals...
         </Text>
       </View>
@@ -538,27 +693,49 @@ export default function GoalsScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View
+      style={styles.screen}
+    >
       <ScrollView
-        style={styles.container}
+        style={
+          styles.container
+        }
         contentContainerStyle={
           styles.content
         }
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={refreshGoals}
+            refreshing={
+              refreshing
+            }
+            onRefresh={
+              refreshGoals
+            }
           />
         }
       >
-        <View style={styles.header}>
-          <View style={styles.headerText}>
-            <Text style={styles.title}>
+        <View
+          style={
+            styles.header
+          }
+        >
+          <View
+            style={
+              styles.headerText
+            }
+          >
+            <Text
+              style={
+                styles.title
+              }
+            >
               Goals
             </Text>
 
             <Text
-              style={styles.subtitle}
+              style={
+                styles.subtitle
+              }
             >
               Work toward something
               worth celebrating.
@@ -566,9 +743,13 @@ export default function GoalsScreen() {
           </View>
 
           <TouchableOpacity
-            style={styles.addButton}
+            style={
+              styles.addButton
+            }
             onPress={() =>
-              setShowGoalModal(true)
+              setShowGoalModal(
+                true
+              )
             }
           >
             <Text
@@ -583,145 +764,174 @@ export default function GoalsScreen() {
 
         {goals.length === 0 && (
           <View
-            style={styles.emptyCard}
+            style={
+              styles.emptyCard
+            }
           >
             <Text
-              style={styles.emptyEmoji}
+              style={
+                styles.emptyEmoji
+              }
             >
               🎯
             </Text>
 
             <Text
-              style={styles.emptyTitle}
+              style={
+                styles.emptyTitle
+              }
             >
               No goals yet
             </Text>
 
             <Text
-              style={styles.emptyText}
+              style={
+                styles.emptyText
+              }
             >
-              Create your first goal
-              and choose a TREAT to
-              work toward.
+              Create your first
+              goal and choose a
+              TREAT to work toward.
             </Text>
           </View>
         )}
 
-        {goals.map((goal) => {
-          const progress =
-            getGoalProgress(goal);
+        {goals.map(
+          (goal) => {
+            const progress =
+              getGoalProgress(
+                goal
+              );
 
-          const complete =
-            progress === 100;
+            const treatEarned =
+              !!goal.treat_earned_at;
 
-          return (
-            <TouchableOpacity
-              key={goal.id}
-              style={styles.goalCard}
-              onPress={() =>
-                openGoal(goal.id)
-              }
-              activeOpacity={0.8}
-            >
-              <View
+            return (
+              <TouchableOpacity
+                key={goal.id}
                 style={
-                  styles.goalHeader
+                  styles.goalCard
                 }
-              >
-                <Text
-                  style={
-                    styles.goalTitle
-                  }
-                >
-                  {goal.title}
-                </Text>
-
-                <Text
-                  style={
-                    styles.percent
-                  }
-                >
-                  {progress}%
-                </Text>
-              </View>
-
-              <View
-                style={
-                  styles.progressBackground
+                onPress={() =>
+                  openGoal(
+                    goal.id
+                  )
+                }
+                activeOpacity={
+                  0.8
                 }
               >
                 <View
+                  style={
+                    styles.goalHeader
+                  }
+                >
+                  <Text
+                    style={
+                      styles.goalTitle
+                    }
+                  >
+                    {goal.title}
+                  </Text>
+
+                  <Text
+                    style={
+                      styles.percent
+                    }
+                  >
+                    {progress}%
+                  </Text>
+                </View>
+
+                <View
+                  style={
+                    styles.progressBackground
+                  }
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+
+                      {
+                        width:
+                          `${progress}%`,
+                      },
+                    ]}
+                  />
+                </View>
+
+                <Text
+                  style={
+                    styles.detail
+                  }
+                >
+                  Due:{' '}
+                  {formatDatabaseDate(
+                    goal.deadline
+                  )}
+                </Text>
+
+                <Text
+                  style={
+                    styles.taskCount
+                  }
+                >
+                  {
+                    goal.tasks.filter(
+                      (task) =>
+                        task.completed
+                    ).length
+                  }{' '}
+                  of{' '}
+                  {
+                    goal.tasks
+                      .length
+                  }{' '}
+                  tasks complete
+                </Text>
+
+                <View
                   style={[
-                    styles.progressFill,
-                    {
-                      width:
-                        `${progress}%`,
-                    },
+                    styles.treatBox,
+
+                    treatEarned &&
+                      styles.treatBoxUnlocked,
                   ]}
-                />
-              </View>
-
-              <Text
-                style={styles.detail}
-              >
-                Due:{' '}
-                {formatDatabaseDate(
-                  goal.deadline
-                )}
-              </Text>
-
-              <Text
-                style={
-                  styles.taskCount
-                }
-              >
-                {
-                  goal.tasks.filter(
-                    (task) =>
-                      task.completed
-                  ).length
-                }{' '}
-                of {goal.tasks.length}{' '}
-                tasks complete
-              </Text>
-
-              <View
-                style={[
-                  styles.treatBox,
-
-                  complete &&
-                    styles.treatBoxUnlocked,
-                ]}
-              >
-                <Text
-                  style={
-                    styles.treatText
-                  }
                 >
-                  {complete
-                    ? '🎉 TREAT UNLOCKED'
-                    : '🎁 TREAT'}
-                </Text>
+                  <Text
+                    style={
+                      styles.treatText
+                    }
+                  >
+                    {treatEarned
+                      ? '🎉 TREAT UNLOCKED'
+                      : '🎁 TREAT'}
+                  </Text>
 
-                <Text
-                  style={
-                    styles.treatName
-                  }
-                >
-                  {goal.treat}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+                  <Text
+                    style={
+                      styles.treatName
+                    }
+                  >
+                    {goal.treat}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          }
+        )}
       </ScrollView>
 
       <Modal
-        visible={showGoalModal}
+        visible={
+          showGoalModal
+        }
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() =>
-          setShowGoalModal(false)
+          setShowGoalModal(
+            false
+          )
         }
       >
         <ScrollView
@@ -733,13 +943,17 @@ export default function GoalsScreen() {
           }
         >
           <Text
-            style={styles.modalTitle}
+            style={
+              styles.modalTitle
+            }
           >
             Create Goal
           </Text>
 
           <Text
-            style={styles.inputLabel}
+            style={
+              styles.inputLabel
+            }
           >
             What are you working
             toward?
@@ -749,22 +963,30 @@ export default function GoalsScreen() {
             style={styles.input}
             placeholder="Finish my CS project"
             placeholderTextColor="#9CA3AF"
-            value={newGoalTitle}
+            value={
+              newGoalTitle
+            }
             onChangeText={
               setNewGoalTitle
             }
           />
 
           <Text
-            style={styles.inputLabel}
+            style={
+              styles.inputLabel
+            }
           >
             Deadline
           </Text>
 
           <TouchableOpacity
-            style={styles.dateButton}
+            style={
+              styles.dateButton
+            }
             onPress={() =>
-              setShowDatePicker(true)
+              setShowDatePicker(
+                true
+              )
             }
           >
             <Text
@@ -806,7 +1028,7 @@ export default function GoalsScreen() {
                 themeVariant="light"
                 textColor="#111827"
                 onChange={(
-                  event,
+                  _event,
                   selectedDate
                 ) => {
                   if (
@@ -830,7 +1052,8 @@ export default function GoalsScreen() {
             </View>
           )}
 
-          {Platform.OS === 'ios' &&
+          {Platform.OS ===
+            'ios' &&
             showDatePicker && (
               <TouchableOpacity
                 style={
@@ -853,9 +1076,12 @@ export default function GoalsScreen() {
             )}
 
           <Text
-            style={styles.inputLabel}
+            style={
+              styles.inputLabel
+            }
           >
-            What will your TREAT be?
+            What will your TREAT
+            be?
           </Text>
 
           <TextInput
@@ -863,7 +1089,9 @@ export default function GoalsScreen() {
             placeholder="Get Korean BBQ"
             placeholderTextColor="#9CA3AF"
             value={newTreat}
-            onChangeText={setNewTreat}
+            onChangeText={
+              setNewTreat
+            }
           />
 
           <View
@@ -898,7 +1126,9 @@ export default function GoalsScreen() {
               style={
                 styles.saveButton
               }
-              onPress={createGoal}
+              onPress={
+                createGoal
+              }
             >
               <Text
                 style={
@@ -913,11 +1143,15 @@ export default function GoalsScreen() {
       </Modal>
 
       <Modal
-        visible={showGoalDetails}
+        visible={
+          showGoalDetails
+        }
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() =>
-          setShowGoalDetails(false)
+          setShowGoalDetails(
+            false
+          )
         }
       >
         {selectedGoal && (
@@ -996,10 +1230,12 @@ export default function GoalsScreen() {
                 <View
                   style={[
                     styles.progressFill,
+
                     {
-                      width: `${getGoalProgress(
-                        selectedGoal
-                      )}%`,
+                      width:
+                        `${getGoalProgress(
+                          selectedGoal
+                        )}%`,
                     },
                   ]}
                 />
@@ -1016,9 +1252,7 @@ export default function GoalsScreen() {
                   styles.detailTreatTitle
                 }
               >
-                {getGoalProgress(
-                  selectedGoal
-                ) === 100
+                {selectedGoal.treat_earned_at
                   ? '🎉 TREAT UNLOCKED'
                   : '🎁 YOUR TREAT'}
               </Text>
@@ -1028,7 +1262,9 @@ export default function GoalsScreen() {
                   styles.detailTreatName
                 }
               >
-                {selectedGoal.treat}
+                {
+                  selectedGoal.treat
+                }
               </Text>
             </View>
 
@@ -1041,12 +1277,16 @@ export default function GoalsScreen() {
             </Text>
 
             {selectedGoal.tasks
-              .length === 0 && (
+              .length ===
+              0 && (
               <Text
-                style={styles.noTasks}
+                style={
+                  styles.noTasks
+                }
               >
                 No tasks yet. Add
-                your first step below.
+                your first step
+                below.
               </Text>
             )}
 
@@ -1054,10 +1294,12 @@ export default function GoalsScreen() {
               data={
                 selectedGoal.tasks
               }
-              scrollEnabled={false}
-              keyExtractor={(item) =>
-                item.id
+              scrollEnabled={
+                false
               }
+              keyExtractor={(
+                item
+              ) => item.id}
               renderItem={({
                 item,
               }) => (
@@ -1129,7 +1371,9 @@ export default function GoalsScreen() {
                 style={
                   styles.addTaskButton
                 }
-                onPress={addTask}
+                onPress={
+                  addTask
+                }
               >
                 <Text
                   style={
@@ -1166,429 +1410,463 @@ export default function GoalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-  },
-
-  container: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-  },
-
-  content: {
-    padding: 20,
-    paddingTop: 70,
-    paddingBottom: 40,
-  },
-
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loadingText: {
-    marginTop: 12,
-    color: '#6B7280',
-  },
-
-  header: {
-    flexDirection: 'row',
-    justifyContent:
-      'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-
-  headerText: {
-    flex: 1,
-    paddingRight: 12,
-  },
-
-  title: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: '#111827',
-  },
-
-  subtitle: {
-    marginTop: 4,
-    color: '#6B7280',
-    fontSize: 15,
-  },
-
-  addButton: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#006633',
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 30,
-    lineHeight: 32,
-  },
-
-  goalCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 18,
-    marginBottom: 16,
-  },
-
-  goalHeader: {
-    flexDirection: 'row',
-    justifyContent:
-      'space-between',
-  },
-
-  goalTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    paddingRight: 10,
-  },
-
-  percent: {
-    color: '#006633',
-    fontWeight: '700',
-  },
-
-  progressBackground: {
-    backgroundColor: '#E5E7EB',
-    height: 10,
-    borderRadius: 10,
-    marginVertical: 16,
-    overflow: 'hidden',
-  },
-
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#006633',
-  },
-
-  detail: {
-    color: '#6B7280',
-    marginBottom: 5,
-  },
-
-  taskCount: {
-    color: '#6B7280',
-    marginBottom: 14,
-  },
-
-  treatBox: {
-    backgroundColor: '#F3F4F6',
-    padding: 14,
-    borderRadius: 12,
-  },
-
-  treatBoxUnlocked: {
-    backgroundColor: '#E7F3EB',
-  },
-
-  treatText: {
-    fontSize: 12,
-    color: '#006633',
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-
-  treatName: {
-    fontSize: 15,
-    color: '#111827',
-    fontWeight: '600',
-  },
-
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 30,
-    alignItems: 'center',
-  },
-
-  emptyEmoji: {
-    fontSize: 42,
-  },
-
-  emptyTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    marginTop: 12,
-  },
-
-  emptyText: {
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 20,
-  },
-
-  modalContainer: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-  },
-
-  modalContent: {
-    padding: 24,
-    paddingTop: 60,
-    paddingBottom: 60,
-  },
-
-  modalTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 24,
-  },
-
-  inputLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 7,
-  },
-
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#111827',
-    marginBottom: 20,
-  },
-
-  dateButton: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginBottom: 20,
-  },
-
-  dateText: {
-    fontSize: 16,
-    color: '#111827',
-  },
-
-  datePlaceholder: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-
-  datePickerContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
-
-  dateDoneButton: {
-    backgroundColor: '#006633',
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-
-  dateDoneText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 10,
-  },
-
-  cancelButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    padding: 15,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-
-  cancelButtonText: {
-    color: '#374151',
-    fontWeight: '600',
-  },
-
-  saveButton: {
-    flex: 1,
-    backgroundColor: '#006633',
-    padding: 15,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
-  closeText: {
-    color: '#006633',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 20,
-  },
-
-  goalDeadline: {
-    color: '#6B7280',
-    fontSize: 16,
-    marginTop: -16,
-    marginBottom: 20,
-  },
-
-  detailProgressCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 16,
-  },
-
-  progressBig: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: '#006633',
-  },
-
-  progressLabel: {
-    color: '#6B7280',
-    marginTop: 3,
-  },
-
-  detailTreatCard: {
-    backgroundColor: '#E7F3EB',
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 28,
-  },
-
-  detailTreatTitle: {
-    color: '#006633',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-
-  detailTreatName: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#111827',
-    marginTop: 6,
-  },
-
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 12,
-    color: '#111827',
-  },
-
-  noTasks: {
-    color: '#6B7280',
-    marginBottom: 16,
-  },
-
-  taskRow: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 15,
-    marginBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: '#9CA3AF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-
-  checkboxCompleted: {
-    backgroundColor: '#006633',
-    borderColor: '#006633',
-  },
-
-  checkboxCheck: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-
-  taskTitle: {
-    flex: 1,
-    color: '#111827',
-    fontSize: 16,
-  },
-
-  taskCompleted: {
-    color: '#9CA3AF',
-    textDecorationLine:
-      'line-through',
-  },
-
-  addTaskRow: {
-    flexDirection: 'row',
-    marginTop: 8,
-    marginBottom: 30,
-  },
-
-  taskInput: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
-    paddingHorizontal: 15,
-    fontSize: 16,
-    color: '#111827',
-    marginRight: 10,
-  },
-
-  addTaskButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#006633',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  addTaskButtonText: {
-    color: '#FFFFFF',
-    fontSize: 27,
-  },
-
-  deleteButton: {
-    borderWidth: 1,
-    borderColor: '#DC2626',
-    borderRadius: 14,
-    padding: 15,
-    alignItems: 'center',
-  },
-
-  deleteText: {
-    color: '#DC2626',
-    fontWeight: '600',
-  },
-});
+const styles =
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor:
+        '#F7F8FA',
+    },
+
+    container: {
+      flex: 1,
+      backgroundColor:
+        '#F7F8FA',
+    },
+
+    content: {
+      padding: 20,
+      paddingTop: 70,
+      paddingBottom: 40,
+    },
+
+    loadingContainer: {
+      flex: 1,
+      backgroundColor:
+        '#F7F8FA',
+      alignItems: 'center',
+      justifyContent:
+        'center',
+    },
+
+    loadingText: {
+      marginTop: 12,
+      color: '#6B7280',
+    },
+
+    header: {
+      flexDirection: 'row',
+      justifyContent:
+        'space-between',
+      alignItems: 'center',
+      marginBottom: 24,
+    },
+
+    headerText: {
+      flex: 1,
+      paddingRight: 12,
+    },
+
+    title: {
+      fontSize: 30,
+      fontWeight: '700',
+      color: '#111827',
+    },
+
+    subtitle: {
+      marginTop: 4,
+      color: '#6B7280',
+      fontSize: 15,
+    },
+
+    addButton: {
+      width: 48,
+      height: 48,
+      backgroundColor:
+        '#006633',
+      borderRadius: 24,
+      justifyContent:
+        'center',
+      alignItems: 'center',
+    },
+
+    addButtonText: {
+      color: '#FFFFFF',
+      fontSize: 30,
+      lineHeight: 32,
+    },
+
+    goalCard: {
+      backgroundColor:
+        '#FFFFFF',
+      padding: 20,
+      borderRadius: 18,
+      marginBottom: 16,
+    },
+
+    goalHeader: {
+      flexDirection: 'row',
+      justifyContent:
+        'space-between',
+    },
+
+    goalTitle: {
+      flex: 1,
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#111827',
+      paddingRight: 10,
+    },
+
+    percent: {
+      color: '#006633',
+      fontWeight: '700',
+    },
+
+    progressBackground: {
+      backgroundColor:
+        '#E5E7EB',
+      height: 10,
+      borderRadius: 10,
+      marginVertical: 16,
+      overflow: 'hidden',
+    },
+
+    progressFill: {
+      height: '100%',
+      backgroundColor:
+        '#006633',
+    },
+
+    detail: {
+      color: '#6B7280',
+      marginBottom: 5,
+    },
+
+    taskCount: {
+      color: '#6B7280',
+      marginBottom: 14,
+    },
+
+    treatBox: {
+      backgroundColor:
+        '#F3F4F6',
+      padding: 14,
+      borderRadius: 12,
+    },
+
+    treatBoxUnlocked: {
+      backgroundColor:
+        '#E7F3EB',
+    },
+
+    treatText: {
+      fontSize: 12,
+      color: '#006633',
+      fontWeight: '700',
+      marginBottom: 3,
+    },
+
+    treatName: {
+      fontSize: 15,
+      color: '#111827',
+      fontWeight: '600',
+    },
+
+    emptyCard: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 18,
+      padding: 30,
+      alignItems: 'center',
+    },
+
+    emptyEmoji: {
+      fontSize: 42,
+    },
+
+    emptyTitle: {
+      fontSize: 19,
+      fontWeight: '700',
+      marginTop: 12,
+    },
+
+    emptyText: {
+      color: '#6B7280',
+      textAlign: 'center',
+      marginTop: 6,
+      lineHeight: 20,
+    },
+
+    modalContainer: {
+      flex: 1,
+      backgroundColor:
+        '#F7F8FA',
+    },
+
+    modalContent: {
+      padding: 24,
+      paddingTop: 60,
+      paddingBottom: 60,
+    },
+
+    modalTitle: {
+      fontSize: 28,
+      fontWeight: '700',
+      color: '#111827',
+      marginBottom: 24,
+    },
+
+    inputLabel: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: '#374151',
+      marginBottom: 7,
+    },
+
+    input: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#E5E7EB',
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      fontSize: 16,
+      color: '#111827',
+      marginBottom: 20,
+    },
+
+    dateButton: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#E5E7EB',
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      marginBottom: 20,
+    },
+
+    dateText: {
+      fontSize: 16,
+      color: '#111827',
+    },
+
+    datePlaceholder: {
+      fontSize: 16,
+      color: '#6B7280',
+    },
+
+    datePickerContainer: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 14,
+      paddingVertical: 8,
+      marginBottom: 12,
+    },
+
+    dateDoneButton: {
+      backgroundColor:
+        '#006633',
+      borderRadius: 12,
+      padding: 12,
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+
+    dateDoneText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+
+    modalButtons: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 10,
+    },
+
+    cancelButton: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor:
+        '#D1D5DB',
+      padding: 15,
+      borderRadius: 14,
+      alignItems: 'center',
+    },
+
+    cancelButtonText: {
+      color: '#374151',
+      fontWeight: '600',
+    },
+
+    saveButton: {
+      flex: 1,
+      backgroundColor:
+        '#006633',
+      padding: 15,
+      borderRadius: 14,
+      alignItems: 'center',
+    },
+
+    saveButtonText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+
+    closeText: {
+      color: '#006633',
+      fontSize: 16,
+      fontWeight: '600',
+      marginBottom: 20,
+    },
+
+    goalDeadline: {
+      color: '#6B7280',
+      fontSize: 16,
+      marginTop: -16,
+      marginBottom: 20,
+    },
+
+    detailProgressCard: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 18,
+      padding: 20,
+      marginBottom: 16,
+    },
+
+    progressBig: {
+      fontSize: 30,
+      fontWeight: '700',
+      color: '#006633',
+    },
+
+    progressLabel: {
+      color: '#6B7280',
+      marginTop: 3,
+    },
+
+    detailTreatCard: {
+      backgroundColor:
+        '#E7F3EB',
+      borderRadius: 18,
+      padding: 20,
+      marginBottom: 28,
+    },
+
+    detailTreatTitle: {
+      color: '#006633',
+      fontWeight: '700',
+      fontSize: 13,
+    },
+
+    detailTreatName: {
+      fontSize: 19,
+      fontWeight: '700',
+      color: '#111827',
+      marginTop: 6,
+    },
+
+    sectionTitle: {
+      fontSize: 20,
+      fontWeight: '700',
+      marginBottom: 12,
+      color: '#111827',
+    },
+
+    noTasks: {
+      color: '#6B7280',
+      marginBottom: 16,
+    },
+
+    taskRow: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 14,
+      padding: 15,
+      marginBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    checkbox: {
+      width: 26,
+      height: 26,
+      borderRadius: 8,
+      borderWidth: 2,
+      borderColor:
+        '#9CA3AF',
+      justifyContent:
+        'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+
+    checkboxCompleted: {
+      backgroundColor:
+        '#006633',
+      borderColor:
+        '#006633',
+    },
+
+    checkboxCheck: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+
+    taskTitle: {
+      flex: 1,
+      color: '#111827',
+      fontSize: 16,
+    },
+
+    taskCompleted: {
+      color: '#9CA3AF',
+      textDecorationLine:
+        'line-through',
+    },
+
+    addTaskRow: {
+      flexDirection: 'row',
+      marginTop: 8,
+      marginBottom: 30,
+    },
+
+    taskInput: {
+      flex: 1,
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#E5E7EB',
+      borderRadius: 14,
+      paddingHorizontal: 15,
+      fontSize: 16,
+      color: '#111827',
+      marginRight: 10,
+    },
+
+    addTaskButton: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      backgroundColor:
+        '#006633',
+      justifyContent:
+        'center',
+      alignItems: 'center',
+    },
+
+    addTaskButtonText: {
+      color: '#FFFFFF',
+      fontSize: 27,
+    },
+
+    deleteButton: {
+      borderWidth: 1,
+      borderColor:
+        '#DC2626',
+      borderRadius: 14,
+      padding: 15,
+      alignItems: 'center',
+    },
+
+    deleteText: {
+      color: '#DC2626',
+      fontWeight: '600',
+    },
+  });
