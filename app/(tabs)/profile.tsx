@@ -1,4 +1,11 @@
 import {
+  useEffect,
+  useState,
+} from 'react';
+
+import {
+  ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,59 +17,247 @@ import { router } from 'expo-router';
 
 import { supabase } from '../../lib/supabase';
 
-export default function ProfileScreen() {
-  async function signOut() {
-    await supabase.auth.signOut();
+type Profile = {
+  id: string;
+  email: string;
+  username: string | null;
+  university: string;
+  current_streak: number;
+  longest_streak: number;
+  treats_earned: number;
+  map_visibility: string;
+};
 
-    router.push('/dev-login');
+export default function ProfileScreen() {
+  const [profile, setProfile] =
+    useState<Profile | null>(null);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
+  async function loadProfile() {
+    try {
+      setLoading(true);
+
+      const {
+        data: { user },
+        error: userError,
+      } =
+        await supabase.auth.getUser();
+
+      if (userError) {
+        throw userError;
+      }
+
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+
+      const {
+        data: existingProfile,
+        error: profileError,
+      } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      if (existingProfile) {
+        setProfile(existingProfile);
+        return;
+      }
+
+      const email =
+        user.email ?? '';
+
+      const username =
+        email
+          ? email.split('@')[0]
+          : 'Patriot';
+
+      const {
+        data: createdProfile,
+        error: createError,
+      } = await supabase
+        .from('profiles')
+        .insert({
+          id: user.id,
+          email,
+          username,
+          university:
+            'George Mason University',
+          current_streak: 0,
+          longest_streak: 0,
+          treats_earned: 0,
+          map_visibility:
+            'friends',
+        })
+        .select()
+        .single();
+
+      if (createError) {
+        throw createError;
+      }
+
+      setProfile(createdProfile);
+    } catch (error: any) {
+      Alert.alert(
+        'Could not load profile',
+        error.message
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+
+  async function signOut() {
+    const { error } =
+      await supabase.auth.signOut();
+
+    if (error) {
+      Alert.alert(
+        'Sign out failed',
+        error.message
+      );
+
+      return;
+    }
+
+    router.replace('/login');
+  }
+
+  if (loading) {
+    return (
+      <View
+        style={
+          styles.loadingContainer
+        }
+      >
+        <ActivityIndicator
+          size="large"
+          color="#006633"
+        />
+
+        <Text style={styles.loadingText}>
+          Loading profile...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <View
+        style={
+          styles.loadingContainer
+        }
+      >
+        <Text style={styles.errorTitle}>
+          Profile unavailable
+        </Text>
+
+        <TouchableOpacity
+          style={styles.retryButton}
+          onPress={loadProfile}
+        >
+          <Text
+            style={styles.retryText}
+          >
+            Try Again
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const displayName =
+    profile.username ||
+    profile.email.split('@')[0];
+
+  const firstLetter =
+    displayName
+      .charAt(0)
+      .toUpperCase();
 
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={
+        styles.content
+      }
     >
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>
-          K
+          {firstLetter}
         </Text>
       </View>
 
       <Text style={styles.name}>
-        Your Profile
+        {displayName}
+      </Text>
+
+      <Text style={styles.email}>
+        {profile.email}
       </Text>
 
       <Text style={styles.school}>
-        George Mason University
+        🎓 {profile.university}
       </Text>
 
       <View style={styles.stats}>
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>
-            🔥 7
+          <Text
+            style={
+              styles.statNumber
+            }
+          >
+            🔥 {profile.current_streak}
           </Text>
 
-          <Text style={styles.statLabel}>
+          <Text
+            style={styles.statLabel}
+          >
             Day streak
           </Text>
         </View>
 
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>
-            18
+          <Text
+            style={
+              styles.statNumber
+            }
+          >
+            🏆 {profile.longest_streak}
           </Text>
 
-          <Text style={styles.statLabel}>
-            Goals
+          <Text
+            style={styles.statLabel}
+          >
+            Best streak
           </Text>
         </View>
 
         <View style={styles.stat}>
-          <Text style={styles.statNumber}>
-            🎁 11
+          <Text
+            style={
+              styles.statNumber
+            }
+          >
+            🎁 {profile.treats_earned}
           </Text>
 
-          <Text style={styles.statLabel}>
+          <Text
+            style={styles.statLabel}
+          >
             Treats
           </Text>
         </View>
@@ -70,20 +265,17 @@ export default function ProfileScreen() {
 
       <TouchableOpacity
         style={styles.option}
-        onPress={() =>
-          router.push('/dev-login')
-        }
-      >
-        <Text style={styles.optionText}>
-          🔐 Development Login
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.option}
       >
         <Text style={styles.optionText}>
           📅 Connect Calendar
+        </Text>
+
+        <Text
+          style={
+            styles.optionSubtext
+          }
+        >
+          Import classes and deadlines
         </Text>
       </TouchableOpacity>
 
@@ -93,6 +285,15 @@ export default function ProfileScreen() {
         <Text style={styles.optionText}>
           🔒 Privacy & Map Visibility
         </Text>
+
+        <Text
+          style={
+            styles.optionSubtext
+          }
+        >
+          Currently:{' '}
+          {profile.map_visibility}
+        </Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -100,6 +301,14 @@ export default function ProfileScreen() {
       >
         <Text style={styles.optionText}>
           🎓 George Mason University
+        </Text>
+
+        <Text
+          style={
+            styles.optionSubtext
+          }
+        >
+          Fairfax Campus
         </Text>
       </TouchableOpacity>
 
@@ -112,10 +321,16 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={styles.signOutButton}
+        style={
+          styles.signOutButton
+        }
         onPress={signOut}
       >
-        <Text style={styles.signOutText}>
+        <Text
+          style={
+            styles.signOutText
+          }
+        >
           Sign Out
         </Text>
       </TouchableOpacity>
@@ -132,8 +347,40 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingTop: 80,
-    paddingBottom: 40,
+    paddingBottom: 50,
     alignItems: 'center',
+  },
+
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#F7F8FA',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+
+  loadingText: {
+    marginTop: 12,
+    color: '#6B7280',
+  },
+
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 16,
+  },
+
+  retryButton: {
+    backgroundColor: '#006633',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+
+  retryText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 
   avatar: {
@@ -158,16 +405,23 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
 
-  school: {
+  email: {
     color: '#6B7280',
     marginTop: 4,
+  },
+
+  school: {
+    color: '#006633',
+    fontWeight: '600',
+    marginTop: 8,
     marginBottom: 26,
   },
 
   stats: {
     width: '100%',
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent:
+      'space-between',
     backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 18,
@@ -180,14 +434,14 @@ const styles = StyleSheet.create({
   },
 
   statNumber: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '700',
     color: '#111827',
   },
 
   statLabel: {
     color: '#6B7280',
-    marginTop: 4,
+    marginTop: 5,
     fontSize: 12,
   },
 
@@ -202,7 +456,13 @@ const styles = StyleSheet.create({
   optionText: {
     fontSize: 16,
     color: '#111827',
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+
+  optionSubtext: {
+    color: '#6B7280',
+    fontSize: 13,
+    marginTop: 5,
   },
 
   signOutButton: {
@@ -212,7 +472,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     alignItems: 'center',
-    marginTop: 16,
+    marginTop: 18,
   },
 
   signOutText: {

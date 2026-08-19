@@ -1,24 +1,114 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { useEffect, useState } from 'react';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+} from 'react-native';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import {
+  Stack,
+  useRouter,
+  useSegments,
+} from 'expo-router';
+
+import type {
+  Session,
+} from '@supabase/supabase-js';
+
+import { supabase } from '../lib/supabase';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [session, setSession] =
+    useState<Session | null>(null);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const router = useRouter();
+  const segments = useSegments();
+
+  useEffect(() => {
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        setLoading(false);
+      });
+
+    const {
+      data: { subscription },
+    } =
+      supabase.auth.onAuthStateChange(
+        (_event, currentSession) => {
+          setSession(currentSession);
+        }
+      );
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    const isInsideTabs =
+      segments[0] === '(tabs)';
+
+    const isOnLogin =
+      segments[0] === 'login';
+
+    if (!session && isInsideTabs) {
+      router.replace('/login');
+      return;
+    }
+
+    if (session && isOnLogin) {
+      router.replace('/(tabs)');
+    }
+  }, [
+    session,
+    loading,
+    segments,
+    router,
+  ]);
+
+  if (loading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator
+          size="large"
+          color="#006633"
+        />
+      </View>
+    );
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <Stack.Screen
+        name="login"
+      />
+
+      <Stack.Screen
+        name="(tabs)"
+      />
+    </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F7F8FA',
+  },
+});
