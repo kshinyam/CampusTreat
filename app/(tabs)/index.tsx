@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useState,
 } from 'react';
 
@@ -19,72 +20,133 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
-import { supabase } from '../../lib/supabase';
+import {
+  supabase,
+} from '../../lib/supabase';
+
+import {
+  useAppTheme,
+} from '../../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../../lib/theme';
+
 
 type DashboardTask = {
   id: string;
+
   title: string;
+
   goalTitle: string;
+
   deadline: string;
 };
+
 
 type GoalRow = {
   id: string;
+
   title: string;
+
   deadline: string;
+
   treat: string;
-  treat_earned_at: string | null;
+
+  treat_earned_at:
+    | string
+    | null;
 };
 
+
 export default function TodayScreen() {
+  const {
+    theme,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   const [
     currentStreak,
     setCurrentStreak,
-  ] = useState(0);
+  ] =
+    useState(0);
+
 
   const [
     longestStreak,
     setLongestStreak,
-  ] = useState(0);
+  ] =
+    useState(0);
+
 
   const [
     treatsEarned,
     setTreatsEarned,
-  ] = useState(0);
+  ] =
+    useState(0);
+
 
   const [
     completedToday,
     setCompletedToday,
-  ] = useState(0);
+  ] =
+    useState(0);
+
 
   const [
     nextTasks,
     setNextTasks,
-  ] = useState<
-    DashboardTask[]
-  >([]);
+  ] =
+    useState<
+      DashboardTask[]
+    >([]);
+
 
   const [
     nextTreat,
     setNextTreat,
-  ] = useState<string | null>(
-    null
-  );
+  ] =
+    useState<
+      string | null
+    >(null);
+
 
   const [
     nextTreatGoal,
     setNextTreatGoal,
-  ] = useState<string | null>(
-    null
-  );
+  ] =
+    useState<
+      string | null
+    >(null);
 
-  const [loading, setLoading] =
+
+  const [
+    loading,
+    setLoading,
+  ] =
     useState(true);
+
 
   const [
     refreshing,
     setRefreshing,
-  ] = useState(false);
+  ] =
+    useState(false);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -92,20 +154,33 @@ export default function TodayScreen() {
     }, [])
   );
 
+
   function formatDeadline(
     value: string
   ) {
     const parts =
-      value.split('-');
+      value.split(
+        '-'
+      );
+
 
     const year =
-      Number(parts[0]);
+      Number(
+        parts[0]
+      );
+
 
     const month =
-      Number(parts[1]) - 1;
+      Number(
+        parts[1]
+      ) - 1;
+
 
     const day =
-      Number(parts[2]);
+      Number(
+        parts[2]
+      );
+
 
     return new Date(
       year,
@@ -113,56 +188,88 @@ export default function TodayScreen() {
       day
     ).toLocaleDateString(
       'en-US',
+
       {
-        month: 'short',
-        day: 'numeric',
+        month:
+          'short',
+
+        day:
+          'numeric',
       }
     );
   }
+
 
   function isToday(
     timestamp:
       | string
       | null
   ) {
-    if (!timestamp) {
+    if (
+      !timestamp
+    ) {
       return false;
     }
 
+
     const date =
-      new Date(timestamp);
+      new Date(
+        timestamp
+      );
+
 
     const today =
       new Date();
 
+
     return (
       date.getFullYear() ===
         today.getFullYear() &&
+
       date.getMonth() ===
         today.getMonth() &&
+
       date.getDate() ===
         today.getDate()
     );
   }
 
+
   async function loadDashboard() {
     try {
       const {
-        data: { user },
+        data: {
+          user,
+        },
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
-      if (!user) {
-        router.replace('/login');
+
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
+
         return;
       }
 
+
       const {
-        data: profile,
-        error: profileError,
+        data:
+          profile,
+
+        error:
+          profileError,
       } =
         await supabase
-          .from('profiles')
+          .from(
+            'profiles'
+          )
           .select(
             `
             current_streak,
@@ -170,31 +277,52 @@ export default function TodayScreen() {
             treats_earned
             `
           )
-          .eq('id', user.id)
+          .eq(
+            'id',
+            user.id
+          )
           .single();
 
-      if (profileError) {
+
+      if (
+        profileError
+      ) {
         throw profileError;
       }
 
+
       setCurrentStreak(
-        profile.current_streak ?? 0
+        profile
+          .current_streak ??
+        0
       );
+
 
       setLongestStreak(
-        profile.longest_streak ?? 0
+        profile
+          .longest_streak ??
+        0
       );
+
 
       setTreatsEarned(
-        profile.treats_earned ?? 0
+        profile
+          .treats_earned ??
+        0
       );
 
+
       const {
-        data: goalData,
-        error: goalError,
+        data:
+          goalData,
+
+        error:
+          goalError,
       } =
         await supabase
-          .from('goals')
+          .from(
+            'goals'
+          )
           .select(
             `
             id,
@@ -206,25 +334,39 @@ export default function TodayScreen() {
           )
           .order(
             'deadline',
+
             {
-              ascending: true,
+              ascending:
+                true,
             }
           );
 
-      if (goalError) {
+
+      if (
+        goalError
+      ) {
         throw goalError;
       }
 
+
       const goals =
-        (goalData ??
-          []) as GoalRow[];
+        (
+          goalData ??
+          []
+        ) as GoalRow[];
+
 
       const {
-        data: taskData,
-        error: taskError,
+        data:
+          taskData,
+
+        error:
+          taskError,
       } =
         await supabase
-          .from('tasks')
+          .from(
+            'tasks'
+          )
           .select(
             `
             id,
@@ -235,23 +377,36 @@ export default function TodayScreen() {
             `
           );
 
-      if (taskError) {
+
+      if (
+        taskError
+      ) {
         throw taskError;
       }
 
+
       const todayCount =
-        (taskData ?? [])
+        (
+          taskData ??
+          []
+        )
           .filter(
-            (task) =>
+            (
+              task
+            ) =>
               task.completed &&
               isToday(
-                task.completed_at
+                task
+                  .completed_at
               )
-          ).length;
+          )
+          .length;
+
 
       setCompletedToday(
         todayCount
       );
+
 
       const goalMap =
         new Map<
@@ -259,8 +414,11 @@ export default function TodayScreen() {
           GoalRow
         >();
 
+
       goals.forEach(
-        (goal) => {
+        (
+          goal
+        ) => {
           goalMap.set(
             goal.id,
             goal
@@ -268,81 +426,133 @@ export default function TodayScreen() {
         }
       );
 
+
       const incompleteTasks =
-        (taskData ?? [])
+        (
+          taskData ??
+          []
+        )
           .filter(
-            (task) =>
+            (
+              task
+            ) =>
               !task.completed
           )
-          .map((task) => {
-            const goal =
-              goalMap.get(
-                task.goal_id
-              );
+          .map(
+            (
+              task
+            ) => {
+              const goal =
+                goalMap.get(
+                  task.goal_id
+                );
 
-            return {
-              id: task.id,
 
-              title:
-                task.title,
+              return {
+                id:
+                  task.id,
 
-              goalTitle:
-                goal?.title ??
-                'Goal',
+                title:
+                  task.title,
 
-              deadline:
-                goal?.deadline ??
-                '',
-            };
-          })
-          .sort(
-            (a, b) =>
-              a.deadline.localeCompare(
-                b.deadline
-              )
+                goalTitle:
+                  goal?.title ??
+                  'Goal',
+
+                deadline:
+                  goal?.deadline ??
+                  '',
+              };
+            }
           )
-          .slice(0, 3);
+          .sort(
+            (
+              a,
+              b
+            ) =>
+              a.deadline
+                .localeCompare(
+                  b.deadline
+                )
+          )
+          .slice(
+            0,
+            3
+          );
+
 
       setNextTasks(
         incompleteTasks
       );
 
+
       const nextActiveGoal =
         goals.find(
-          (goal) =>
-            !goal.treat_earned_at
+          (
+            goal
+          ) =>
+            !goal
+              .treat_earned_at
         );
 
-      if (nextActiveGoal) {
+
+      if (
+        nextActiveGoal
+      ) {
         setNextTreat(
-          nextActiveGoal.treat
+          nextActiveGoal
+            .treat
         );
+
 
         setNextTreatGoal(
-          nextActiveGoal.title
+          nextActiveGoal
+            .title
         );
       } else {
-        setNextTreat(null);
-        setNextTreatGoal(null);
+        setNextTreat(
+          null
+        );
+
+
+        setNextTreatGoal(
+          null
+        );
       }
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not load Today',
+
         error.message
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      setLoading(
+        false
+      );
+
+
+      setRefreshing(
+        false
+      );
     }
   }
 
+
   async function refresh() {
-    setRefreshing(true);
+    setRefreshing(
+      true
+    );
+
 
     await loadDashboard();
   }
 
-  if (loading) {
+
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -351,7 +561,9 @@ export default function TodayScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -365,9 +577,12 @@ export default function TodayScreen() {
     );
   }
 
+
   return (
     <ScrollView
-      style={styles.container}
+      style={
+        styles.container
+      }
       contentContainerStyle={
         styles.content
       }
@@ -376,7 +591,15 @@ export default function TodayScreen() {
           refreshing={
             refreshing
           }
-          onRefresh={refresh}
+          onRefresh={
+            refresh
+          }
+          tintColor={
+            theme.colors.primary
+          }
+          colors={[
+            theme.colors.primary,
+          ]}
         />
       }
     >
@@ -385,51 +608,80 @@ export default function TodayScreen() {
           styles.greeting
         }
       >
-        Good to see you 👋
+        Good to see you
       </Text>
 
+
       <Text
-        style={styles.title}
+        style={
+          styles.title
+        }
       >
         Campus TREAT
       </Text>
+
 
       <View
         style={
           styles.streakCard
         }
       >
-        <Text
+        <View
           style={
-            styles.cardLabel
+            styles.streakHeader
           }
         >
-          Current streak
-        </Text>
+          <View
+            style={
+              styles.streakTag
+            }
+          >
+            <Text
+              style={
+                styles.streakTagText
+              }
+            >
+              STREAK
+            </Text>
+          </View>
+
+          <Text
+            style={
+              styles.cardLabel
+            }
+          >
+            Current streak
+          </Text>
+        </View>
+
 
         <Text
           style={
             styles.streak
           }
         >
-          🔥 {currentStreak}{' '}
-          {currentStreak === 1
+          {currentStreak}{' '}
+          {currentStreak ===
+          1
             ? 'day'
             : 'days'}
         </Text>
 
+
         <Text
           style={
-            styles.cardDescription
+            styles.streakDescription
           }
         >
           Best streak:{' '}
           {longestStreak}{' '}
-          {longestStreak === 1
+          {longestStreak ===
+          1
             ? 'day'
             : 'days'}
         </Text>
       </View>
+
 
       <View
         style={
@@ -443,10 +695,20 @@ export default function TodayScreen() {
         >
           <Text
             style={
+              styles.summaryTag
+            }
+          >
+            TODAY
+          </Text>
+
+          <Text
+            style={
               styles.summaryNumber
             }
           >
-            {completedToday}
+            {
+              completedToday
+            }
           </Text>
 
           <Text
@@ -458,6 +720,7 @@ export default function TodayScreen() {
           </Text>
         </View>
 
+
         <View
           style={
             styles.summaryCard
@@ -465,10 +728,20 @@ export default function TodayScreen() {
         >
           <Text
             style={
+              styles.summaryTag
+            }
+          >
+            TREAT
+          </Text>
+
+          <Text
+            style={
               styles.summaryNumber
             }
           >
-            🎁 {treatsEarned}
+            {
+              treatsEarned
+            }
           </Text>
 
           <Text
@@ -476,10 +749,11 @@ export default function TodayScreen() {
               styles.summaryLabel
             }
           >
-            Treats earned
+            TREATs earned
           </Text>
         </View>
       </View>
+
 
       <Text
         style={
@@ -489,24 +763,32 @@ export default function TodayScreen() {
         Next up
       </Text>
 
+
       <View
         style={
           styles.tasksCard
         }
       >
-        {nextTasks.length === 0 ? (
+        {nextTasks.length ===
+        0 ? (
           <View
             style={
               styles.emptyArea
             }
           >
-            <Text
+            <View
               style={
-                styles.emptyEmoji
+                styles.emptyBadge
               }
             >
-              🎉
-            </Text>
+              <Text
+                style={
+                  styles.emptyBadgeText
+                }
+              >
+                DONE
+              </Text>
+            </View>
 
             <Text
               style={
@@ -527,12 +809,22 @@ export default function TodayScreen() {
           </View>
         ) : (
           nextTasks.map(
-            (task) => (
+            (
+              task,
+              index
+            ) => (
               <View
-                key={task.id}
-                style={
-                  styles.taskRow
+                key={
+                  task.id
                 }
+                style={[
+                  styles.taskRow,
+
+                  index ===
+                    nextTasks.length -
+                      1 &&
+                    styles.taskRowLast,
+                ]}
               >
                 <View
                   style={
@@ -550,7 +842,9 @@ export default function TodayScreen() {
                       styles.taskTitle
                     }
                   >
-                    {task.title}
+                    {
+                      task.title
+                    }
                   </Text>
 
                   <Text
@@ -558,9 +852,12 @@ export default function TodayScreen() {
                       styles.taskGoal
                     }
                   >
-                    {task.goalTitle}
+                    {
+                      task.goalTitle
+                    }
+
                     {task.deadline
-                      ? ` · Due ${formatDeadline(
+                      ? ` - Due ${formatDeadline(
                           task.deadline
                         )}`
                       : ''}
@@ -572,6 +869,7 @@ export default function TodayScreen() {
         )}
       </View>
 
+
       <Text
         style={
           styles.sectionTitle
@@ -580,18 +878,26 @@ export default function TodayScreen() {
         Next TREAT
       </Text>
 
+
       <View
         style={
           styles.treatCard
         }
       >
-        <Text
+        <View
           style={
-            styles.treatEmoji
+            styles.treatBadge
           }
         >
-          🎁
-        </Text>
+          <Text
+            style={
+              styles.treatBadgeText
+            }
+          >
+            TREAT
+          </Text>
+        </View>
+
 
         <View
           style={
@@ -605,17 +911,21 @@ export default function TodayScreen() {
                   styles.treatTitle
                 }
               >
-                {nextTreat}
+                {
+                  nextTreat
+                }
               </Text>
 
               <Text
                 style={
-                  styles.cardDescription
+                  styles.treatDescription
                 }
               >
                 Complete{' '}
-                {nextTreatGoal} to
-                unlock it.
+                {
+                  nextTreatGoal
+                }{' '}
+                to unlock it.
               </Text>
             </>
           ) : (
@@ -630,7 +940,7 @@ export default function TodayScreen() {
 
               <Text
                 style={
-                  styles.cardDescription
+                  styles.treatDescription
                 }
               >
                 Create a new goal and
@@ -641,6 +951,7 @@ export default function TodayScreen() {
           )}
         </View>
       </View>
+
 
       <TouchableOpacity
         style={
@@ -657,7 +968,8 @@ export default function TodayScreen() {
             styles.primaryButtonText
           }
         >
-          {nextTasks.length > 0
+          {nextTasks.length >
+          0
             ? 'Work on Next Task'
             : 'View Goals'}
         </Text>
@@ -666,203 +978,623 @@ export default function TodayScreen() {
   );
 }
 
-const styles =
-  StyleSheet.create({
+
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
-      flex: 1,
+      flex:
+        1,
+
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
+
 
     content: {
-      padding: 20,
-      paddingTop: 70,
-      paddingBottom: 40,
+      padding:
+        20,
+
+      paddingTop:
+        70,
+
+      paddingBottom:
+        40,
     },
+
 
     loadingContainer: {
-      flex: 1,
+      flex:
+        1,
+
       justifyContent:
         'center',
-      alignItems: 'center',
+
+      alignItems:
+        'center',
+
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
+
 
     loadingText: {
-      color: '#6B7280',
-      marginTop: 12,
+      color:
+        theme.colors
+          .textMuted,
+
+      marginTop:
+        12,
     },
+
 
     greeting: {
-      fontSize: 16,
-      color: '#6B7280',
-      marginBottom: 4,
+      fontSize:
+        16,
+
+      color:
+        theme.colors
+          .textMuted,
+
+      marginBottom:
+        4,
     },
 
+
     title: {
-      fontSize: 30,
-      fontWeight: '700',
-      color: '#111827',
-      marginBottom: 24,
+      fontSize:
+        30,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+
+      marginBottom:
+        24,
     },
+
 
     streakCard: {
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      padding: 20,
-      marginBottom: 16,
+        theme.colors.hero,
+
+      borderRadius:
+        18,
+
+      padding:
+        20,
+
+      marginBottom:
+        16,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.mode ===
+        'dark'
+          ? theme.colors
+              .border
+          : theme.colors
+              .hero,
     },
+
+
+    streakHeader: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      gap:
+        9,
+    },
+
+
+    streakTag: {
+      backgroundColor:
+        theme.mode ===
+        'dark'
+          ? theme.colors
+              .primarySoft
+          : 'rgba(255,255,255,0.16)',
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        8,
+
+      paddingVertical:
+        4,
+    },
+
+
+    streakTagText: {
+      color:
+        theme.mode ===
+        'dark'
+          ? theme.colors
+              .primarySoftText
+          : '#FFFFFF',
+
+      fontSize:
+        9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.7,
+    },
+
 
     cardLabel: {
-      color: '#6B7280',
-      fontSize: 14,
+      color:
+        theme.colors
+          .heroSubtext,
+
+      fontSize:
+        14,
     },
+
 
     streak: {
-      fontSize: 28,
-      fontWeight: '700',
-      color: '#111827',
-      marginVertical: 6,
+      fontSize:
+        30,
+
+      fontWeight:
+        '800',
+
+      color:
+        theme.colors
+          .heroText,
+
+      marginVertical:
+        7,
     },
+
+
+    streakDescription: {
+      color:
+        theme.colors
+          .heroSubtext,
+
+      fontSize:
+        15,
+
+      lineHeight:
+        21,
+
+      fontWeight:
+        '500',
+    },
+
 
     cardDescription: {
-      color: '#6B7280',
-      fontSize: 15,
-      lineHeight: 21,
+      color:
+        theme.colors
+          .textMuted,
+
+      fontSize:
+        15,
+
+      lineHeight:
+        21,
     },
+
 
     summaryRow: {
-      flexDirection: 'row',
-      gap: 12,
-      marginBottom: 28,
+      flexDirection:
+        'row',
+
+      gap:
+        12,
+
+      marginBottom:
+        28,
     },
+
 
     summaryCard: {
-      flex: 1,
+      flex:
+        1,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      padding: 18,
+        theme.colors
+          .surface,
+
+      borderRadius:
+        18,
+
+      padding:
+        18,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors
+          .border,
     },
+
+
+    summaryTag: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      alignSelf:
+        'flex-start',
+
+      paddingHorizontal:
+        7,
+
+      paddingVertical:
+        3,
+
+      borderRadius:
+        999,
+
+      fontSize:
+        8,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.6,
+
+      marginBottom:
+        8,
+    },
+
 
     summaryNumber: {
-      fontSize: 23,
-      fontWeight: '700',
-      color: '#111827',
+      fontSize:
+        25,
+
+      fontWeight:
+        '800',
+
+      color:
+        theme.colors.text,
     },
+
 
     summaryLabel: {
-      color: '#6B7280',
-      fontSize: 13,
-      marginTop: 6,
+      color:
+        theme.colors
+          .textMuted,
+
+      fontSize:
+        13,
+
+      marginTop:
+        6,
     },
 
+
     sectionTitle: {
-      fontSize: 20,
-      fontWeight: '700',
-      color: '#111827',
-      marginBottom: 12,
+      fontSize:
+        20,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+
+      marginBottom:
+        12,
     },
+
 
     tasksCard: {
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      paddingHorizontal: 18,
-      marginBottom: 28,
+        theme.colors
+          .surface,
+
+      borderRadius:
+        18,
+
+      paddingHorizontal:
+        18,
+
+      marginBottom:
+        28,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors
+          .border,
     },
+
 
     taskRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 16,
-      borderBottomWidth: 1,
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      paddingVertical:
+        16,
+
+      borderBottomWidth:
+        1,
+
       borderBottomColor:
-        '#F3F4F6',
+        theme.colors
+          .border,
     },
+
+
+    taskRowLast: {
+      borderBottomWidth:
+        0,
+    },
+
 
     taskCircle: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      borderWidth: 2,
+      width:
+        22,
+
+      height:
+        22,
+
+      borderRadius:
+        11,
+
+      borderWidth:
+        2,
+
       borderColor:
-        '#006633',
-      marginRight: 13,
+        theme.colors.primary,
+
+      marginRight:
+        13,
+
+      backgroundColor:
+        theme.colors
+          .surface,
     },
+
 
     taskTextArea: {
-      flex: 1,
+      flex:
+        1,
     },
+
 
     taskTitle: {
-      color: '#111827',
-      fontSize: 16,
-      fontWeight: '600',
+      color:
+        theme.colors.text,
+
+      fontSize:
+        16,
+
+      fontWeight:
+        '600',
     },
+
 
     taskGoal: {
-      color: '#6B7280',
-      fontSize: 13,
-      marginTop: 4,
+      color:
+        theme.colors
+          .textMuted,
+
+      fontSize:
+        13,
+
+      marginTop:
+        4,
     },
+
 
     emptyArea: {
-      alignItems: 'center',
-      paddingVertical: 28,
+      alignItems:
+        'center',
+
+      paddingVertical:
+        28,
     },
 
-    emptyEmoji: {
-      fontSize: 35,
+
+    emptyBadge: {
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      paddingHorizontal:
+        12,
+
+      paddingVertical:
+        7,
+
+      borderRadius:
+        999,
     },
+
+
+    emptyBadgeText: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.7,
+    },
+
 
     emptyTitle: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#111827',
-      marginTop: 8,
-      marginBottom: 4,
+      fontSize:
+        18,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+
+      marginTop:
+        10,
+
+      marginBottom:
+        4,
     },
+
 
     treatCard: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
+
       backgroundColor:
-        '#E7F3EB',
-      padding: 18,
-      borderRadius: 18,
-      marginBottom: 20,
-      alignItems: 'center',
+        theme.colors
+          .primarySoft,
+
+      padding:
+        18,
+
+      borderRadius:
+        18,
+
+      marginBottom:
+        20,
+
+      alignItems:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors
+          .primarySoftText,
     },
 
-    treatEmoji: {
-      fontSize: 38,
-      marginRight: 14,
+
+    treatBadge: {
+      minWidth:
+        62,
+
+      height:
+        44,
+
+      paddingHorizontal:
+        9,
+
+      borderRadius:
+        12,
+
+      backgroundColor:
+        theme.colors.primary,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      marginRight:
+        14,
     },
+
+
+    treatBadgeText: {
+      color:
+        theme.colors
+          .primaryText,
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.7,
+    },
+
 
     treatText: {
-      flex: 1,
+      flex:
+        1,
     },
 
+
     treatTitle: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#111827',
-      marginBottom: 4,
+      fontSize:
+        18,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+
+      marginBottom:
+        4,
     },
+
+
+    treatDescription: {
+      color:
+        theme.colors
+          .textSecondary,
+
+      fontSize:
+        15,
+
+      lineHeight:
+        21,
+    },
+
 
     primaryButton: {
       backgroundColor:
-        '#006633',
-      padding: 16,
-      borderRadius: 14,
-      alignItems: 'center',
+        theme.colors.primary,
+
+      padding:
+        16,
+
+      borderRadius:
+        14,
+
+      alignItems:
+        'center',
     },
 
+
     primaryButtonText: {
-      color: '#FFFFFF',
-      fontSize: 16,
-      fontWeight: '700',
+      color:
+        theme.colors
+          .primaryText,
+
+      fontSize:
+        16,
+
+      fontWeight:
+        '700',
     },
   });
+}

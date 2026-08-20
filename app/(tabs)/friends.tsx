@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useState,
 } from 'react';
 
@@ -19,13 +20,27 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
-import { supabase } from '../../lib/supabase';
+import {
+  supabase,
+} from '../../lib/supabase';
+
+import {
+  useAppTheme,
+} from '../../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../../lib/theme';
+
 
 type PublicProfile = {
   user_id: string;
+
   username: string;
+
   university: string;
 };
+
 
 type Friendship = {
   id: string;
@@ -43,59 +58,95 @@ type Friendship = {
   updated_at: string;
 };
 
+
 export default function FriendsScreen() {
+  const {
+    theme,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   const [
     currentUserId,
     setCurrentUserId,
-  ] = useState<string | null>(
-    null
-  );
+  ] =
+    useState<
+      string | null
+    >(null);
+
 
   const [
     relationships,
     setRelationships,
-  ] = useState<Friendship[]>(
-    []
-  );
+  ] =
+    useState<
+      Friendship[]
+    >([]);
+
 
   const [
     profiles,
     setProfiles,
-  ] = useState<
-    Record<
-      string,
-      PublicProfile
-    >
-  >({});
+  ] =
+    useState<
+      Record<
+        string,
+        PublicProfile
+      >
+    >({});
+
 
   const [
     searchText,
     setSearchText,
-  ] = useState('');
+  ] =
+    useState('');
+
 
   const [
     searchResults,
     setSearchResults,
-  ] = useState<
-    PublicProfile[]
-  >([]);
+  ] =
+    useState<
+      PublicProfile[]
+    >([]);
+
 
   const [
     loading,
     setLoading,
-  ] = useState(true);
+  ] =
+    useState(true);
+
 
   const [
     searching,
     setSearching,
-  ] = useState(false);
+  ] =
+    useState(false);
+
 
   const [
     actionId,
     setActionId,
-  ] = useState<string | null>(
-    null
-  );
+  ] =
+    useState<
+      string | null
+    >(null);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -103,35 +154,57 @@ export default function FriendsScreen() {
     }, [])
   );
 
+
   async function loadFriends() {
     try {
       const {
-        data: { user },
-        error: userError,
-      } =
-        await supabase.auth.getUser();
+        data: {
+          user,
+        },
 
-      if (userError) {
+        error:
+          userError,
+      } =
+        await supabase
+          .auth
+          .getUser();
+
+
+      if (
+        userError
+      ) {
         throw userError;
       }
 
-      if (!user) {
-        router.replace('/login');
+
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
+
         return;
       }
+
 
       setCurrentUserId(
         user.id
       );
 
+
       const {
         data:
           relationshipData,
+
         error:
           relationshipError,
       } =
         await supabase
-          .from('friendships')
+          .from(
+            'friendships'
+          )
           .select(
             `
             id,
@@ -144,28 +217,40 @@ export default function FriendsScreen() {
           )
           .order(
             'created_at',
+
             {
-              ascending: false,
+              ascending:
+                false,
             }
           );
 
-      if (relationshipError) {
+
+      if (
+        relationshipError
+      ) {
         throw relationshipError;
       }
 
+
       const rows =
-        (relationshipData ??
-          []) as Friendship[];
+        (
+          relationshipData ??
+          []
+        ) as Friendship[];
+
 
       setRelationships(
         rows
       );
 
+
       const otherIds =
         Array.from(
           new Set(
             rows.map(
-              (relationship) =>
+              (
+                relationship
+              ) =>
                 relationship
                   .requester_id ===
                 user.id
@@ -177,16 +262,26 @@ export default function FriendsScreen() {
           )
         );
 
+
       if (
-        otherIds.length === 0
+        otherIds.length ===
+        0
       ) {
-        setProfiles({});
+        setProfiles(
+          {}
+        );
+
+
         return;
       }
 
+
       const {
-        data: profileData,
-        error: profileError,
+        data:
+          profileData,
+
+        error:
+          profileError,
       } =
         await supabase
           .from(
@@ -204,9 +299,13 @@ export default function FriendsScreen() {
             otherIds
           );
 
-      if (profileError) {
+
+      if (
+        profileError
+      ) {
         throw profileError;
       }
+
 
       const map:
         Record<
@@ -214,43 +313,70 @@ export default function FriendsScreen() {
           PublicProfile
         > = {};
 
+
       (
         profileData ??
         []
       ).forEach(
-        (profile: any) => {
+        (
+          profile
+        ) => {
           map[
             profile.user_id
-          ] = profile;
+          ] =
+            profile as PublicProfile;
         }
       );
 
-      setProfiles(map);
-    } catch (error: any) {
+
+      setProfiles(
+        map
+      );
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not load friends',
+
         error.message
       );
     } finally {
-      setLoading(false);
+      setLoading(
+        false
+      );
     }
   }
+
 
   async function searchUsers() {
     const query =
       searchText.trim();
 
-    if (!query) {
-      setSearchResults([]);
+
+    if (
+      !query
+    ) {
+      setSearchResults(
+        []
+      );
+
+
       return;
     }
 
-    if (!currentUserId) {
+
+    if (
+      !currentUserId
+    ) {
       return;
     }
+
 
     try {
-      setSearching(true);
+      setSearching(
+        true
+      );
+
 
       const {
         data,
@@ -269,53 +395,76 @@ export default function FriendsScreen() {
           )
           .ilike(
             'username',
+
             `%${query}%`
           )
           .neq(
             'user_id',
+
             currentUserId
           )
-          .limit(20);
+          .limit(
+            20
+          );
 
-      if (error) {
+
+      if (
+        error
+      ) {
         throw error;
       }
 
+
       setSearchResults(
-        (data ??
-          []) as PublicProfile[]
+        (
+          data ??
+          []
+        ) as PublicProfile[]
       );
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Search failed',
+
         error.message
       );
     } finally {
-      setSearching(false);
+      setSearching(
+        false
+      );
     }
   }
+
 
   function getRelationship(
     otherUserId: string
   ) {
-    return relationships.find(
-      (relationship) =>
-        relationship
-          .requester_id ===
-          otherUserId ||
-        relationship
-          .addressee_id ===
-          otherUserId
-    );
+    return relationships
+      .find(
+        (
+          relationship
+        ) =>
+          relationship
+            .requester_id ===
+            otherUserId ||
+          relationship
+            .addressee_id ===
+            otherUserId
+      );
   }
+
 
   function getOtherUserId(
     relationship:
       Friendship
   ) {
-    if (!currentUserId) {
+    if (
+      !currentUserId
+    ) {
       return '';
     }
+
 
     return relationship
       .requester_id ===
@@ -325,6 +474,7 @@ export default function FriendsScreen() {
       : relationship
           .requester_id;
   }
+
 
   function getProfileForRelationship(
     relationship:
@@ -337,30 +487,41 @@ export default function FriendsScreen() {
     ];
   }
 
+
   async function sendRequest(
-    profile: PublicProfile
+    profile:
+      PublicProfile
   ) {
-    if (!currentUserId) {
+    if (
+      !currentUserId
+    ) {
       return;
     }
+
 
     const existing =
       getRelationship(
         profile.user_id
       );
 
-    if (existing) {
+
+    if (
+      existing
+    ) {
       if (
         existing.status ===
         'accepted'
       ) {
         Alert.alert(
           'Already friends',
+
           `You and @${profile.username} are already friends.`
         );
 
+
         return;
       }
+
 
       if (
         existing.requester_id ===
@@ -368,28 +529,35 @@ export default function FriendsScreen() {
       ) {
         Alert.alert(
           'Request already sent',
+
           `Your request to @${profile.username} is still pending.`
         );
       } else {
         Alert.alert(
           'Request waiting',
+
           `@${profile.username} already sent you a friend request. Check Incoming Requests below.`
         );
       }
 
+
       return;
     }
+
 
     try {
       setActionId(
         profile.user_id
       );
 
+
       const {
         error,
       } =
         await supabase
-          .from('friendships')
+          .from(
+            'friendships'
+          )
           .insert({
             requester_id:
               currentUserId,
@@ -397,44 +565,62 @@ export default function FriendsScreen() {
             addressee_id:
               profile.user_id,
 
-            status: 'pending',
+            status:
+              'pending',
           });
 
-      if (error) {
+
+      if (
+        error
+      ) {
         if (
           error.code ===
           '23505'
         ) {
           Alert.alert(
             'Request already exists',
+
             'There is already a friend request or friendship between these accounts.'
           );
 
+
           await loadFriends();
+
 
           return;
         }
 
+
         throw error;
       }
 
+
       Alert.alert(
         'Friend request sent',
+
         `Your request was sent to @${profile.username}.`
       );
 
+
       await loadFriends();
 
+
       await searchUsers();
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not send request',
+
         error.message
       );
     } finally {
-      setActionId(null);
+      setActionId(
+        null
+      );
     }
   }
+
 
   async function acceptRequest(
     relationship:
@@ -445,11 +631,14 @@ export default function FriendsScreen() {
         relationship.id
       );
 
+
       const {
         error,
       } =
         await supabase
-          .from('friendships')
+          .from(
+            'friendships'
+          )
           .update({
             status:
               'accepted',
@@ -460,27 +649,39 @@ export default function FriendsScreen() {
           })
           .eq(
             'id',
+
             relationship.id
           );
 
-      if (error) {
+
+      if (
+        error
+      ) {
         throw error;
       }
 
+
       await loadFriends();
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not accept request',
+
         error.message
       );
     } finally {
-      setActionId(null);
+      setActionId(
+        null
+      );
     }
   }
+
 
   async function deleteRelationship(
     relationship:
       Friendship,
+
     type:
       | 'decline'
       | 'cancel'
@@ -491,36 +692,49 @@ export default function FriendsScreen() {
         relationship
       );
 
+
     const username =
       profile?.username ??
       'this user';
 
+
     const actionText =
-      type === 'remove'
+      type ===
+      'remove'
         ? 'Remove Friend'
-        : type === 'cancel'
+        : type ===
+          'cancel'
           ? 'Cancel Request'
           : 'Decline Request';
 
+
     Alert.alert(
       actionText,
-      type === 'remove'
+
+      type ===
+      'remove'
         ? `Remove @${username} from your friends?`
-        : type === 'cancel'
+        : type ===
+          'cancel'
           ? `Cancel your request to @${username}?`
           : `Decline the request from @${username}?`,
+
       [
         {
-          text: 'Cancel',
-          style: 'cancel',
+          text:
+            'Cancel',
+
+          style:
+            'cancel',
         },
 
         {
           text:
-            type === 'remove'
+            type ===
+            'remove'
               ? 'Remove'
               : type ===
-                  'decline'
+                'decline'
                 ? 'Decline'
                 : 'Cancel Request',
 
@@ -534,6 +748,7 @@ export default function FriendsScreen() {
                   relationship.id
                 );
 
+
                 const {
                   error,
                 } =
@@ -544,12 +759,17 @@ export default function FriendsScreen() {
                     .delete()
                     .eq(
                       'id',
+
                       relationship.id
                     );
 
-                if (error) {
+
+                if (
+                  error
+                ) {
                   throw error;
                 }
+
 
                 await loadFriends();
               } catch (
@@ -557,6 +777,7 @@ export default function FriendsScreen() {
               ) {
                 Alert.alert(
                   'Could not update friendship',
+
                   error.message
                 );
               } finally {
@@ -570,9 +791,12 @@ export default function FriendsScreen() {
     );
   }
 
+
   const incoming =
     relationships.filter(
-      (relationship) =>
+      (
+        relationship
+      ) =>
         relationship.status ===
           'pending' &&
         relationship
@@ -580,9 +804,12 @@ export default function FriendsScreen() {
           currentUserId
     );
 
+
   const outgoing =
     relationships.filter(
-      (relationship) =>
+      (
+        relationship
+      ) =>
         relationship.status ===
           'pending' &&
         relationship
@@ -590,14 +817,20 @@ export default function FriendsScreen() {
           currentUserId
     );
 
+
   const friends =
     relationships.filter(
-      (relationship) =>
+      (
+        relationship
+      ) =>
         relationship.status ===
         'accepted'
     );
 
-  if (loading) {
+
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -606,7 +839,9 @@ export default function FriendsScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -620,37 +855,69 @@ export default function FriendsScreen() {
     );
   }
 
+
   return (
     <ScrollView
-      style={styles.container}
+      style={
+        styles.container
+      }
       contentContainerStyle={
         styles.content
       }
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>
+      <Text
+        style={
+          styles.title
+        }
+      >
         Friends
       </Text>
 
+
       <Text
-        style={styles.subtitle}
+        style={
+          styles.subtitle
+        }
       >
         Find other Patriots and
         support each other's goals.
       </Text>
+
 
       <View
         style={
           styles.searchCard
         }
       >
-        <Text
+        <View
           style={
-            styles.searchTitle
+            styles.searchHeadingRow
           }
         >
-          Find students
-        </Text>
+          <View
+            style={
+              styles.searchBadge
+            }
+          >
+            <Text
+              style={
+                styles.searchBadgeText
+              }
+            >
+              FIND
+            </Text>
+          </View>
+
+          <Text
+            style={
+              styles.searchTitle
+            }
+          >
+            Find students
+          </Text>
+        </View>
+
 
         <View
           style={
@@ -662,10 +929,17 @@ export default function FriendsScreen() {
               styles.searchInput
             }
             placeholder="Search username"
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={
+              theme.colors
+                .textMuted
+            }
             autoCapitalize="none"
-            autoCorrect={false}
-            value={searchText}
+            autoCorrect={
+              false
+            }
+            value={
+              searchText
+            }
             onChangeText={
               setSearchText
             }
@@ -673,7 +947,11 @@ export default function FriendsScreen() {
               searchUsers
             }
             returnKeyType="search"
+            selectionColor={
+              theme.colors.primary
+            }
           />
+
 
           <TouchableOpacity
             style={
@@ -688,7 +966,10 @@ export default function FriendsScreen() {
           >
             {searching ? (
               <ActivityIndicator
-                color="#FFFFFF"
+                color={
+                  theme.colors
+                    .primaryText
+                }
               />
             ) : (
               <Text
@@ -702,6 +983,7 @@ export default function FriendsScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
 
       {searchResults.length >
         0 && (
@@ -718,16 +1000,21 @@ export default function FriendsScreen() {
             Search Results
           </Text>
 
+
           {searchResults.map(
-            (profile) => {
+            (
+              profile
+            ) => {
               const relationship =
                 getRelationship(
                   profile.user_id
                 );
 
+
               let statusText:
                 string | null =
                 null;
+
 
               if (
                 relationship
@@ -735,7 +1022,7 @@ export default function FriendsScreen() {
                 'accepted'
               ) {
                 statusText =
-                  '✓ Friends';
+                  'Friends';
               } else if (
                 relationship &&
                 relationship
@@ -750,6 +1037,7 @@ export default function FriendsScreen() {
                 statusText =
                   'Request received';
               }
+
 
               return (
                 <View
@@ -770,11 +1058,16 @@ export default function FriendsScreen() {
                         styles.avatarText
                       }
                     >
-                      {profile.username
-                        .charAt(0)
-                        .toUpperCase()}
+                      {
+                        profile.username
+                          .charAt(
+                            0
+                          )
+                          .toUpperCase()
+                      }
                     </Text>
                   </View>
+
 
                   <View
                     style={
@@ -797,20 +1090,30 @@ export default function FriendsScreen() {
                         styles.university
                       }
                     >
-                      🎓 GMU
+                      {
+                        profile.university ||
+                        'George Mason University'
+                      }
                     </Text>
                   </View>
 
+
                   {statusText ? (
-                    <Text
+                    <View
                       style={
-                        styles.statusText
+                        styles.statusBadge
                       }
                     >
-                      {
-                        statusText
-                      }
-                    </Text>
+                      <Text
+                        style={
+                          styles.statusText
+                        }
+                      >
+                        {
+                          statusText
+                        }
+                      </Text>
+                    </View>
                   ) : (
                     <TouchableOpacity
                       style={
@@ -826,13 +1129,24 @@ export default function FriendsScreen() {
                         profile.user_id
                       }
                     >
-                      <Text
-                        style={
-                          styles.addFriendText
-                        }
-                      >
-                        + Add
-                      </Text>
+                      {actionId ===
+                      profile.user_id ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={
+                            theme.colors
+                              .primaryText
+                          }
+                        />
+                      ) : (
+                        <Text
+                          style={
+                            styles.addFriendText
+                          }
+                        >
+                          + Add
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   )}
                 </View>
@@ -842,6 +1156,7 @@ export default function FriendsScreen() {
         </View>
       )}
 
+
       {incoming.length >
         0 && (
         <View
@@ -849,20 +1164,46 @@ export default function FriendsScreen() {
             styles.section
           }
         >
-          <Text
+          <View
             style={
-              styles.sectionTitle
+              styles.sectionTitleRow
             }
           >
-            Friend Requests
-          </Text>
+            <Text
+              style={
+                styles.sectionTitle
+              }
+            >
+              Friend Requests
+            </Text>
+
+            <View
+              style={
+                styles.countBadge
+              }
+            >
+              <Text
+                style={
+                  styles.countBadgeText
+                }
+              >
+                {
+                  incoming.length
+                }
+              </Text>
+            </View>
+          </View>
+
 
           {incoming.map(
-            (relationship) => {
+            (
+              relationship
+            ) => {
               const profile =
                 getProfileForRelationship(
                   relationship
                 );
+
 
               return (
                 <View
@@ -898,6 +1239,7 @@ export default function FriendsScreen() {
                       </Text>
                     </View>
 
+
                     <View
                       style={
                         styles.personInfo
@@ -919,11 +1261,11 @@ export default function FriendsScreen() {
                           styles.university
                         }
                       >
-                        wants to be
-                        friends
+                        wants to be friends
                       </Text>
                     </View>
                   </View>
+
 
                   <View
                     style={
@@ -937,8 +1279,13 @@ export default function FriendsScreen() {
                       onPress={() =>
                         deleteRelationship(
                           relationship,
+
                           'decline'
                         )
+                      }
+                      disabled={
+                        actionId ===
+                        relationship.id
                       }
                     >
                       <Text
@@ -949,6 +1296,7 @@ export default function FriendsScreen() {
                         Decline
                       </Text>
                     </TouchableOpacity>
+
 
                     <TouchableOpacity
                       style={
@@ -964,13 +1312,24 @@ export default function FriendsScreen() {
                         relationship.id
                       }
                     >
-                      <Text
-                        style={
-                          styles.acceptText
-                        }
-                      >
-                        Accept
-                      </Text>
+                      {actionId ===
+                      relationship.id ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={
+                            theme.colors
+                              .primaryText
+                          }
+                        />
+                      ) : (
+                        <Text
+                          style={
+                            styles.acceptText
+                          }
+                        >
+                          Accept
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -980,30 +1339,66 @@ export default function FriendsScreen() {
         </View>
       )}
 
+
       <View
-        style={styles.section}
+        style={
+          styles.section
+        }
       >
-        <Text
+        <View
           style={
-            styles.sectionTitle
+            styles.sectionTitleRow
           }
         >
-          Your Friends
-        </Text>
+          <Text
+            style={
+              styles.sectionTitle
+            }
+          >
+            Your Friends
+          </Text>
 
-        {friends.length === 0 ? (
+          {friends.length >
+            0 && (
+            <View
+              style={
+                styles.countBadge
+              }
+            >
+              <Text
+                style={
+                  styles.countBadgeText
+                }
+              >
+                {
+                  friends.length
+                }
+              </Text>
+            </View>
+          )}
+        </View>
+
+
+        {friends.length ===
+        0 ? (
           <View
             style={
               styles.emptyCard
             }
           >
-            <Text
+            <View
               style={
-                styles.emptyEmoji
+                styles.emptyBadge
               }
             >
-              👥
-            </Text>
+              <Text
+                style={
+                  styles.emptyBadgeText
+                }
+              >
+                FRIENDS
+              </Text>
+            </View>
 
             <Text
               style={
@@ -1025,11 +1420,14 @@ export default function FriendsScreen() {
           </View>
         ) : (
           friends.map(
-            (relationship) => {
+            (
+              relationship
+            ) => {
               const profile =
                 getProfileForRelationship(
                   relationship
                 );
+
 
               return (
                 <View
@@ -1059,6 +1457,7 @@ export default function FriendsScreen() {
                         '?'}
                     </Text>
                   </View>
+
 
                   <View
                     style={
@@ -1081,14 +1480,16 @@ export default function FriendsScreen() {
                         styles.friendStatus
                       }
                     >
-                      ✓ Friends
+                      Friends
                     </Text>
                   </View>
+
 
                   <TouchableOpacity
                     onPress={() =>
                       deleteRelationship(
                         relationship,
+
                         'remove'
                       )
                     }
@@ -1108,6 +1509,7 @@ export default function FriendsScreen() {
         )}
       </View>
 
+
       {outgoing.length >
         0 && (
         <View
@@ -1115,20 +1517,46 @@ export default function FriendsScreen() {
             styles.section
           }
         >
-          <Text
+          <View
             style={
-              styles.sectionTitle
+              styles.sectionTitleRow
             }
           >
-            Sent Requests
-          </Text>
+            <Text
+              style={
+                styles.sectionTitle
+              }
+            >
+              Sent Requests
+            </Text>
+
+            <View
+              style={
+                styles.pendingCountBadge
+              }
+            >
+              <Text
+                style={
+                  styles.pendingCountText
+                }
+              >
+                {
+                  outgoing.length
+                }
+              </Text>
+            </View>
+          </View>
+
 
           {outgoing.map(
-            (relationship) => {
+            (
+              relationship
+            ) => {
               const profile =
                 getProfileForRelationship(
                   relationship
                 );
+
 
               return (
                 <View
@@ -1158,6 +1586,7 @@ export default function FriendsScreen() {
                         '?'}
                     </Text>
                   </View>
+
 
                   <View
                     style={
@@ -1184,10 +1613,12 @@ export default function FriendsScreen() {
                     </Text>
                   </View>
 
+
                   <TouchableOpacity
                     onPress={() =>
                       deleteRelationship(
                         relationship,
+
                         'cancel'
                       )
                     }
@@ -1207,6 +1638,7 @@ export default function FriendsScreen() {
         </View>
       )}
 
+
       <View
         style={
           styles.rulesCard
@@ -1214,11 +1646,20 @@ export default function FriendsScreen() {
       >
         <Text
           style={
+            styles.rulesEyebrow
+          }
+        >
+          SOCIAL
+        </Text>
+
+        <Text
+          style={
             styles.rulesTitle
           }
         >
-          💚 Campus TREAT Social
+          Campus TREAT Social
         </Text>
+
 
         <Text
           style={
@@ -1230,309 +1671,827 @@ export default function FriendsScreen() {
           positive reactions.
         </Text>
 
-        <Text
+
+        <View
           style={
-            styles.reactionPreview
+            styles.reactionRow
           }
         >
-          👏 🔥 💪 🎯 🎉
-        </Text>
+          <View
+            style={
+              styles.reactionChip
+            }
+          >
+            <Text
+              style={
+                styles.reactionText
+              }
+            >
+              CLAP
+            </Text>
+          </View>
+
+          <View
+            style={
+              styles.reactionChip
+            }
+          >
+            <Text
+              style={
+                styles.reactionText
+              }
+            >
+              FIRE
+            </Text>
+          </View>
+
+          <View
+            style={
+              styles.reactionChip
+            }
+          >
+            <Text
+              style={
+                styles.reactionText
+              }
+            >
+              STRONG
+            </Text>
+          </View>
+
+          <View
+            style={
+              styles.reactionChip
+            }
+          >
+            <Text
+              style={
+                styles.reactionText
+              }
+            >
+              FOCUS
+            </Text>
+          </View>
+        </View>
+
 
         <Text
           style={
             styles.rulesText
           }
         >
-          Friend-only custom
-          encouragement is coming
-          next.
+          Friends can also send
+          custom encouragements.
         </Text>
       </View>
     </ScrollView>
   );
 }
 
-const styles =
-  StyleSheet.create({
+
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
       flex: 1,
+
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
+
 
     content: {
       padding: 20,
+
       paddingTop: 70,
+
       paddingBottom: 50,
     },
 
+
     loadingContainer: {
       flex: 1,
+
       justifyContent:
         'center',
-      alignItems: 'center',
+
+      alignItems:
+        'center',
+
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
+
 
     loadingText: {
       marginTop: 12,
-      color: '#6B7280',
+
+      color:
+        theme.colors
+          .textMuted,
     },
+
 
     title: {
       fontSize: 30,
-      fontWeight: '700',
-      color: '#111827',
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
     },
 
+
     subtitle: {
-      color: '#6B7280',
+      color:
+        theme.colors
+          .textMuted,
+
       marginTop: 5,
+
       marginBottom: 24,
+
       fontSize: 15,
+
       lineHeight: 21,
     },
 
+
     searchCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
+
       borderRadius: 18,
+
       padding: 18,
+
       marginBottom: 26,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
 
-    searchTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: '#111827',
+
+    searchHeadingRow: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
       marginBottom: 12,
     },
 
-    searchRow: {
-      flexDirection: 'row',
+
+    searchBadge: {
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      borderRadius: 999,
+
+      paddingHorizontal: 8,
+
+      paddingVertical: 4,
+
+      marginRight: 8,
     },
+
+
+    searchBadgeText: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize: 9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing: 0.7,
+    },
+
+
+    searchTitle: {
+      fontSize: 17,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+    },
+
+
+    searchRow: {
+      flexDirection:
+        'row',
+    },
+
 
     searchInput: {
       flex: 1,
+
       borderWidth: 1,
+
       borderColor:
-        '#E5E7EB',
+        theme.colors
+          .borderStrong,
+
       backgroundColor:
-        '#F9FAFB',
+        theme.colors
+          .inputBackground,
+
       borderRadius: 13,
+
       paddingHorizontal: 14,
+
       fontSize: 15,
-      color: '#111827',
+
+      color:
+        theme.colors.text,
+
       marginRight: 9,
+
+      minHeight: 48,
     },
+
 
     searchButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
+
       borderRadius: 13,
+
       paddingHorizontal: 17,
+
       minHeight: 48,
+
+      minWidth: 80,
+
       justifyContent:
         'center',
-      alignItems: 'center',
+
+      alignItems:
+        'center',
     },
 
+
     searchButtonText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color:
+        theme.colors
+          .primaryText,
+
+      fontWeight:
+        '700',
     },
+
 
     section: {
       marginBottom: 27,
     },
 
-    sectionTitle: {
-      fontSize: 20,
-      fontWeight: '700',
-      color: '#111827',
+
+    sectionTitleRow: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
       marginBottom: 12,
     },
 
+
+    sectionTitle: {
+      fontSize: 20,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+    },
+
+
+    countBadge: {
+      minWidth: 25,
+
+      height: 25,
+
+      borderRadius: 13,
+
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      marginLeft: 8,
+
+      paddingHorizontal: 7,
+    },
+
+
+    countBadgeText: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize: 11,
+
+      fontWeight:
+        '800',
+    },
+
+
+    pendingCountBadge: {
+      minWidth: 25,
+
+      height: 25,
+
+      borderRadius: 13,
+
+      backgroundColor:
+        theme.colors
+          .warningSoft,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      marginLeft: 8,
+
+      paddingHorizontal: 7,
+    },
+
+
+    pendingCountText: {
+      color:
+        theme.colors.warning,
+
+      fontSize: 11,
+
+      fontWeight:
+        '800',
+    },
+
+
     personCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
+
       borderRadius: 16,
+
       padding: 14,
+
       marginBottom: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     avatar: {
       width: 45,
+
       height: 45,
+
       borderRadius: 23,
+
       backgroundColor:
-        '#E7F3EB',
-      alignItems: 'center',
+        theme.colors
+          .primarySoft,
+
+      alignItems:
+        'center',
+
       justifyContent:
         'center',
+
       marginRight: 12,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors
+          .primarySoftText,
     },
 
+
     avatarText: {
-      color: '#006633',
-      fontWeight: '700',
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontWeight:
+        '800',
+
       fontSize: 18,
     },
+
 
     personInfo: {
       flex: 1,
     },
 
+
     username: {
       fontSize: 16,
-      fontWeight: '700',
-      color: '#111827',
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
     },
+
 
     university: {
-      color: '#6B7280',
+      color:
+        theme.colors
+          .textMuted,
+
       fontSize: 13,
+
       marginTop: 3,
     },
+
 
     friendStatus: {
-      color: '#006633',
+      color:
+        theme.colors.primary,
+
       fontSize: 13,
+
+      fontWeight:
+        '600',
+
       marginTop: 3,
     },
+
 
     pendingText: {
-      color: '#D97706',
+      color:
+        theme.colors.warning,
+
       fontSize: 13,
+
+      fontWeight:
+        '600',
+
       marginTop: 3,
     },
 
-    statusText: {
-      color: '#006633',
-      fontSize: 12,
-      fontWeight: '600',
+
+    statusBadge: {
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      borderRadius: 999,
+
+      paddingHorizontal: 10,
+
+      paddingVertical: 6,
     },
+
+
+    statusText: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize: 11,
+
+      fontWeight:
+        '700',
+    },
+
 
     addFriendButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
+
       borderRadius: 11,
+
       paddingHorizontal: 14,
+
       paddingVertical: 9,
+
+      minWidth: 60,
+
+      alignItems:
+        'center',
     },
+
 
     addFriendText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color:
+        theme.colors
+          .primaryText,
+
+      fontWeight:
+        '700',
     },
 
+
     removeText: {
-      color: '#DC2626',
+      color:
+        theme.colors.danger,
+
       fontSize: 13,
-      fontWeight: '600',
+
+      fontWeight:
+        '600',
+
       padding: 5,
     },
 
+
     requestCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
+
       borderRadius: 16,
+
       padding: 15,
+
       marginBottom: 10,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     requestTop: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
     },
 
+
     requestButtons: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
+
       marginTop: 14,
+
       gap: 10,
     },
 
+
     declineButton: {
       flex: 1,
+
       borderWidth: 1,
+
       borderColor:
-        '#D1D5DB',
+        theme.colors
+          .borderStrong,
+
       borderRadius: 12,
+
       padding: 11,
-      alignItems: 'center',
+
+      alignItems:
+        'center',
+
+      backgroundColor:
+        theme.colors.surface,
     },
 
+
     declineText: {
-      color: '#374151',
-      fontWeight: '600',
+      color:
+        theme.colors
+          .textSecondary,
+
+      fontWeight:
+        '600',
     },
+
 
     acceptButton: {
       flex: 1,
+
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
+
       borderRadius: 12,
+
       padding: 11,
-      alignItems: 'center',
+
+      alignItems:
+        'center',
     },
 
+
     acceptText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color:
+        theme.colors
+          .primaryText,
+
+      fontWeight:
+        '700',
     },
+
 
     emptyCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
+
       borderRadius: 18,
+
       padding: 28,
-      alignItems: 'center',
+
+      alignItems:
+        'center',
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
 
-    emptyEmoji: {
-      fontSize: 38,
+
+    emptyBadge: {
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      borderRadius: 999,
+
+      paddingHorizontal: 12,
+
+      paddingVertical: 7,
     },
+
+
+    emptyBadgeText: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize: 9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing: 0.7,
+    },
+
 
     emptyTitle: {
       fontSize: 18,
-      fontWeight: '700',
-      color: '#111827',
-      marginTop: 9,
+
+      fontWeight:
+        '700',
+
+      color:
+        theme.colors.text,
+
+      marginTop: 10,
     },
 
+
     emptyText: {
-      color: '#6B7280',
-      textAlign: 'center',
+      color:
+        theme.colors
+          .textMuted,
+
+      textAlign:
+        'center',
+
       lineHeight: 20,
+
       marginTop: 5,
     },
 
+
     rulesCard: {
       backgroundColor:
-        '#E7F3EB',
+        theme.colors
+          .primarySoft,
+
       borderRadius: 18,
+
       padding: 19,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors
+          .primarySoftText,
     },
 
+
+    rulesEyebrow: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      fontSize: 9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing: 1,
+
+      marginBottom: 5,
+    },
+
+
     rulesTitle: {
-      color: '#006633',
+      color:
+        theme.colors
+          .primarySoftText,
+
       fontSize: 17,
-      fontWeight: '700',
+
+      fontWeight:
+        '700',
+
       marginBottom: 8,
     },
 
+
     rulesText: {
-      color: '#374151',
+      color:
+        theme.colors
+          .textSecondary,
+
       lineHeight: 20,
+
       fontSize: 14,
     },
 
-    reactionPreview: {
-      fontSize: 25,
-      marginVertical: 12,
-      letterSpacing: 4,
+
+    reactionRow: {
+      flexDirection:
+        'row',
+
+      flexWrap:
+        'wrap',
+
+      gap: 7,
+
+      marginVertical: 13,
+    },
+
+
+    reactionChip: {
+      backgroundColor:
+        theme.colors.surface,
+
+      borderRadius: 999,
+
+      paddingHorizontal: 9,
+
+      paddingVertical: 6,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
+    },
+
+
+    reactionText: {
+      color:
+        theme.colors.primary,
+
+      fontSize: 9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing: 0.4,
     },
   });
+}

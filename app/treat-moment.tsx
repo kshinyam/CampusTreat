@@ -1,35 +1,44 @@
 import {
-    useEffect,
-    useState,
+  useEffect,
+  useMemo,
+  useState,
 } from 'react';
 
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 import {
-    router,
+  router,
 } from 'expo-router';
 
 import * as ImagePicker from 'expo-image-picker';
 
 import {
-    decode,
+  decode,
 } from 'base64-arraybuffer';
 
 import {
-    supabase,
+  supabase,
 } from '../lib/supabase';
+
+import {
+  useAppTheme,
+} from '../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../lib/theme';
 
 
 type EarnedGoal = {
@@ -55,6 +64,25 @@ type CampusLocation = {
 
 
 export default function TreatMomentScreen() {
+  const {
+    theme,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   const [
     goals,
     setGoals,
@@ -77,36 +105,36 @@ export default function TreatMomentScreen() {
     selectedGoalId,
     setSelectedGoalId,
   ] =
-    useState<string | null>(
-      null
-    );
+    useState<
+      string | null
+    >(null);
 
 
   const [
     selectedLocationId,
     setSelectedLocationId,
   ] =
-    useState<string | null>(
-      null
-    );
+    useState<
+      string | null
+    >(null);
 
 
   const [
     imageUri,
     setImageUri,
   ] =
-    useState<string | null>(
-      null
-    );
+    useState<
+      string | null
+    >(null);
 
 
   const [
     imageBase64,
     setImageBase64,
   ] =
-    useState<string | null>(
-      null
-    );
+    useState<
+      string | null
+    >(null);
 
 
   const [
@@ -137,22 +165,38 @@ export default function TreatMomentScreen() {
 
   async function loadData() {
     try {
-      setLoading(true);
+      setLoading(
+        true
+      );
+
 
       const {
-        data: { user },
-        error: userError,
+        data: {
+          user,
+        },
+
+        error:
+          userError,
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
 
-      if (userError) {
+      if (
+        userError
+      ) {
         throw userError;
       }
 
 
-      if (!user) {
-        router.replace('/login');
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
 
         return;
       }
@@ -160,12 +204,15 @@ export default function TreatMomentScreen() {
 
       /*
         Find goals that already
-        have a Treat Moment.
+        have a TREAT Moment.
       */
 
       const {
-        data: existingMoments,
-        error: momentError,
+        data:
+          existingMoments,
+
+        error:
+          momentError,
       } =
         await supabase
           .from(
@@ -176,11 +223,14 @@ export default function TreatMomentScreen() {
           )
           .eq(
             'user_id',
+
             user.id
           );
 
 
-      if (momentError) {
+      if (
+        momentError
+      ) {
         throw momentError;
       }
 
@@ -191,7 +241,9 @@ export default function TreatMomentScreen() {
             existingMoments ??
             []
           ).map(
-            (moment) =>
+            (
+              moment
+            ) =>
               moment.goal_id
           )
         );
@@ -199,15 +251,20 @@ export default function TreatMomentScreen() {
 
       /*
         Only earned TREATs can
-        become Treat Moments.
+        become TREAT Moments.
       */
 
       const {
-        data: goalData,
-        error: goalError,
+        data:
+          goalData,
+
+        error:
+          goalError,
       } =
         await supabase
-          .from('goals')
+          .from(
+            'goals'
+          )
           .select(
             `
             id,
@@ -218,18 +275,24 @@ export default function TreatMomentScreen() {
           )
           .not(
             'treat_earned_at',
+
             'is',
+
             null
           )
           .order(
             'treat_earned_at',
+
             {
-              ascending: false,
+              ascending:
+                false,
             }
           );
 
 
-      if (goalError) {
+      if (
+        goalError
+      ) {
         throw goalError;
       }
 
@@ -239,16 +302,22 @@ export default function TreatMomentScreen() {
           goalData ??
           []
         ).filter(
-          (goal) =>
-            !postedGoalIds.has(
-              goal.id
-            )
+          (
+            goal
+          ) =>
+            !postedGoalIds
+              .has(
+                goal.id
+              )
         ) as EarnedGoal[];
 
 
       const {
-        data: locationData,
-        error: locationError,
+        data:
+          locationData,
+
+        error:
+          locationError,
       } =
         await supabase
           .from(
@@ -264,21 +333,27 @@ export default function TreatMomentScreen() {
           )
           .eq(
             'campus_code',
+
             'GMU_FAIRFAX'
           )
           .eq(
             'is_active',
+
             true
           )
           .order(
             'name',
+
             {
-              ascending: true,
+              ascending:
+                true,
             }
           );
 
 
-      if (locationError) {
+      if (
+        locationError
+      ) {
         throw locationError;
       }
 
@@ -294,13 +369,18 @@ export default function TreatMomentScreen() {
           []
         ) as CampusLocation[]
       );
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not load TREAT Moment',
+
         error.message
       );
     } finally {
-      setLoading(false);
+      setLoading(
+        false
+      );
     }
   }
 
@@ -317,8 +397,10 @@ export default function TreatMomentScreen() {
       ) {
         Alert.alert(
           'Photo permission required',
+
           'Campus TREAT needs access to your photos so you can share a TREAT Moment.'
         );
+
 
         return;
       }
@@ -363,8 +445,10 @@ export default function TreatMomentScreen() {
       ) {
         Alert.alert(
           'Could not read photo',
+
           'Please choose another image.'
         );
+
 
         return;
       }
@@ -395,8 +479,10 @@ export default function TreatMomentScreen() {
       ) {
         Alert.alert(
           'Photo too large',
+
           'Please choose a smaller photo.'
         );
+
 
         return;
       }
@@ -410,9 +496,12 @@ export default function TreatMomentScreen() {
       setImageBase64(
         asset.base64
       );
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not choose photo',
+
         error.message
       );
     }
@@ -420,11 +509,15 @@ export default function TreatMomentScreen() {
 
 
   async function postMoment() {
-    if (!selectedGoalId) {
+    if (
+      !selectedGoalId
+    ) {
       Alert.alert(
         'Choose a TREAT',
+
         'Select the completed goal you are celebrating.'
       );
+
 
       return;
     }
@@ -435,8 +528,10 @@ export default function TreatMomentScreen() {
     ) {
       Alert.alert(
         'Choose a location',
+
         'Select where you enjoyed or celebrated your TREAT.'
       );
+
 
       return;
     }
@@ -447,31 +542,48 @@ export default function TreatMomentScreen() {
     ) {
       Alert.alert(
         'Photo required',
+
         'Choose a photo for your TREAT Moment.'
       );
+
 
       return;
     }
 
 
     try {
-      setPosting(true);
+      setPosting(
+        true
+      );
 
 
       const {
-        data: { user },
-        error: userError,
+        data: {
+          user,
+        },
+
+        error:
+          userError,
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
 
-      if (userError) {
+      if (
+        userError
+      ) {
         throw userError;
       }
 
 
-      if (!user) {
-        router.replace('/login');
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
 
         return;
       }
@@ -500,7 +612,8 @@ export default function TreatMomentScreen() {
 
 
       const {
-        error: uploadError,
+        error:
+          uploadError,
       } =
         await supabase
           .storage
@@ -509,7 +622,9 @@ export default function TreatMomentScreen() {
           )
           .upload(
             imagePath,
+
             imageBuffer,
+
             {
               contentType:
                 'image/jpeg',
@@ -523,13 +638,16 @@ export default function TreatMomentScreen() {
           );
 
 
-      if (uploadError) {
+      if (
+        uploadError
+      ) {
         throw uploadError;
       }
 
 
       const {
-        error: insertError,
+        error:
+          insertError,
       } =
         await supabase
           .from(
@@ -562,7 +680,9 @@ export default function TreatMomentScreen() {
         orphaned file.
       */
 
-      if (insertError) {
+      if (
+        insertError
+      ) {
         await supabase
           .storage
           .from(
@@ -572,36 +692,48 @@ export default function TreatMomentScreen() {
             imagePath,
           ]);
 
+
         throw insertError;
       }
 
 
       Alert.alert(
-        'TREAT Moment shared 🎉',
+        'TREAT Moment shared',
+
         'Your moment is now visible on the GMU map.',
+
         [
           {
-            text: 'View Map',
+            text:
+              'View Map',
 
-            onPress: () =>
-              router.replace(
-                '/(tabs)/map'
-              ),
+            onPress:
+              () =>
+                router.replace(
+                  '/(tabs)/map'
+                ),
           },
         ]
       );
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not share TREAT Moment',
+
         error.message
       );
     } finally {
-      setPosting(false);
+      setPosting(
+        false
+      );
     }
   }
 
 
-  if (loading) {
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -610,7 +742,9 @@ export default function TreatMomentScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -638,12 +772,18 @@ export default function TreatMomentScreen() {
       }
     >
       <ScrollView
+        style={
+          styles.scrollView
+        }
         contentContainerStyle={
           styles.content
         }
         keyboardShouldPersistTaps="handled"
       >
         <TouchableOpacity
+          style={
+            styles.backButton
+          }
           onPress={() =>
             router.back()
           }
@@ -653,9 +793,18 @@ export default function TreatMomentScreen() {
               styles.backText
             }
           >
-            ← Back
+            {'< Back'}
           </Text>
         </TouchableOpacity>
+
+
+        <Text
+          style={
+            styles.eyebrow
+          }
+        >
+          TREAT MOMENT
+        </Text>
 
 
         <Text
@@ -678,19 +827,27 @@ export default function TreatMomentScreen() {
         </Text>
 
 
-        {goals.length === 0 ? (
+        {goals.length ===
+        0 ? (
           <View
             style={
               styles.emptyCard
             }
           >
-            <Text
+            <View
               style={
-                styles.emptyEmoji
+                styles.emptyBadge
               }
             >
-              🎯
-            </Text>
+              <Text
+                style={
+                  styles.emptyBadgeText
+                }
+              >
+                TREAT
+              </Text>
+            </View>
+
 
             <Text
               style={
@@ -699,6 +856,7 @@ export default function TreatMomentScreen() {
             >
               No TREATs ready
             </Text>
+
 
             <Text
               style={
@@ -710,6 +868,7 @@ export default function TreatMomentScreen() {
               the TREAT is unlocked,
               you can share it here.
             </Text>
+
 
             <TouchableOpacity
               style={
@@ -732,17 +891,39 @@ export default function TreatMomentScreen() {
           </View>
         ) : (
           <>
-            <Text
+            <View
               style={
-                styles.sectionTitle
+                styles.sectionHeading
               }
             >
-              1. Choose your TREAT
-            </Text>
+              <View
+                style={
+                  styles.stepBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.stepBadgeText
+                  }
+                >
+                  1
+                </Text>
+              </View>
+
+              <Text
+                style={
+                  styles.sectionTitle
+                }
+              >
+                Choose your TREAT
+              </Text>
+            </View>
 
 
             {goals.map(
-              (goal) => {
+              (
+                goal
+              ) => {
                 const selected =
                   selectedGoalId ===
                   goal.id;
@@ -764,11 +945,17 @@ export default function TreatMomentScreen() {
                         goal.id
                       )
                     }
+                    activeOpacity={
+                      0.8
+                    }
                   >
                     <View
-                      style={
-                        styles.selectionRadio
-                      }
+                      style={[
+                        styles.selectionRadio,
+
+                        selected &&
+                          styles.selectionRadioSelected,
+                      ]}
                     >
                       {selected && (
                         <View
@@ -778,6 +965,7 @@ export default function TreatMomentScreen() {
                         />
                       )}
                     </View>
+
 
                     <View
                       style={
@@ -799,29 +987,67 @@ export default function TreatMomentScreen() {
                           styles.treatText
                         }
                       >
-                        🎁{' '}
-                        {
+                        TREAT: {
                           goal.treat
                         }
                       </Text>
                     </View>
+
+
+                    {selected && (
+                      <View
+                        style={
+                          styles.selectedBadge
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.selectedBadgeText
+                          }
+                        >
+                          SELECTED
+                        </Text>
+                      </View>
+                    )}
                   </TouchableOpacity>
                 );
               }
             )}
 
 
-            <Text
+            <View
               style={
-                styles.sectionTitle
+                styles.sectionHeading
               }
             >
-              2. Where was it?
-            </Text>
+              <View
+                style={
+                  styles.stepBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.stepBadgeText
+                  }
+                >
+                  2
+                </Text>
+              </View>
+
+              <Text
+                style={
+                  styles.sectionTitle
+                }
+              >
+                Where was it?
+              </Text>
+            </View>
 
 
             {locations.map(
-              (location) => {
+              (
+                location
+              ) => {
                 const selected =
                   selectedLocationId ===
                   location.id;
@@ -843,11 +1069,17 @@ export default function TreatMomentScreen() {
                         location.id
                       )
                     }
+                    activeOpacity={
+                      0.8
+                    }
                   >
                     <View
-                      style={
-                        styles.selectionRadio
-                      }
+                      style={[
+                        styles.selectionRadio,
+
+                        selected &&
+                          styles.selectionRadioSelected,
+                      ]}
                     >
                       {selected && (
                         <View
@@ -857,6 +1089,7 @@ export default function TreatMomentScreen() {
                         />
                       )}
                     </View>
+
 
                     <View
                       style={
@@ -868,7 +1101,6 @@ export default function TreatMomentScreen() {
                           styles.locationName
                         }
                       >
-                        📍{' '}
                         {
                           location.name
                         }
@@ -884,19 +1116,56 @@ export default function TreatMomentScreen() {
                         }
                       </Text>
                     </View>
+
+
+                    {selected && (
+                      <View
+                        style={
+                          styles.selectedBadge
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.selectedBadgeText
+                          }
+                        >
+                          SELECTED
+                        </Text>
+                      </View>
+                    )}
                   </TouchableOpacity>
                 );
               }
             )}
 
 
-            <Text
+            <View
               style={
-                styles.sectionTitle
+                styles.sectionHeading
               }
             >
-              3. Add a photo
-            </Text>
+              <View
+                style={
+                  styles.stepBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.stepBadgeText
+                  }
+                >
+                  3
+                </Text>
+              </View>
+
+              <Text
+                style={
+                  styles.sectionTitle
+                }
+              >
+                Add a photo
+              </Text>
+            </View>
 
 
             {imageUri ? (
@@ -907,6 +1176,9 @@ export default function TreatMomentScreen() {
                 onPress={
                   pickPhoto
                 }
+                activeOpacity={
+                  0.9
+                }
               >
                 <Image
                   source={{
@@ -916,7 +1188,9 @@ export default function TreatMomentScreen() {
                   style={
                     styles.image
                   }
+                  resizeMode="cover"
                 />
+
 
                 <View
                   style={
@@ -941,13 +1215,20 @@ export default function TreatMomentScreen() {
                   pickPhoto
                 }
               >
-                <Text
+                <View
                   style={
-                    styles.photoEmoji
+                    styles.photoIcon
                   }
                 >
-                  📸
-                </Text>
+                  <Text
+                    style={
+                      styles.photoIconText
+                    }
+                  >
+                    +
+                  </Text>
+                </View>
+
 
                 <Text
                   style={
@@ -956,6 +1237,7 @@ export default function TreatMomentScreen() {
                 >
                   Choose Photo
                 </Text>
+
 
                 <Text
                   style={
@@ -969,21 +1251,43 @@ export default function TreatMomentScreen() {
             )}
 
 
-            <Text
+            <View
               style={
-                styles.sectionTitle
+                styles.sectionHeading
               }
             >
-              4. Add a caption
-            </Text>
+              <View
+                style={
+                  styles.stepBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.stepBadgeText
+                  }
+                >
+                  4
+                </Text>
+              </View>
+
+              <Text
+                style={
+                  styles.sectionTitle
+                }
+              >
+                Add a caption
+              </Text>
+            </View>
 
 
             <TextInput
               style={
                 styles.captionInput
               }
-              placeholder="Finally finished my project 🎉"
-              placeholderTextColor="#9CA3AF"
+              placeholder="Finally finished my project!"
+              placeholderTextColor={
+                theme.colors.textMuted
+              }
               value={
                 caption
               }
@@ -991,7 +1295,12 @@ export default function TreatMomentScreen() {
                 setCaption
               }
               multiline
-              maxLength={180}
+              maxLength={
+                180
+              }
+              selectionColor={
+                theme.colors.primary
+              }
             />
 
 
@@ -1000,7 +1309,9 @@ export default function TreatMomentScreen() {
                 styles.characterCount
               }
             >
-              {caption.length}/180
+              {
+                caption.length
+              }/180
             </Text>
 
 
@@ -1020,7 +1331,10 @@ export default function TreatMomentScreen() {
             >
               {posting ? (
                 <ActivityIndicator
-                  color="#FFFFFF"
+                  color={
+                    theme.colors
+                      .primaryText
+                  }
                 />
               ) : (
                 <Text
@@ -1028,24 +1342,45 @@ export default function TreatMomentScreen() {
                     styles.postButtonText
                   }
                 >
-                  🎉 Share TREAT Moment
+                  Share TREAT Moment
                 </Text>
               )}
             </TouchableOpacity>
 
 
-            <Text
+            <View
               style={
-                styles.privacyText
+                styles.privacyCard
               }
             >
-              🔒 Your photo will be
-              shown to signed-in
-              Campus TREAT users.
-              Your exact GPS
-              location is never
-              attached.
-            </Text>
+              <View
+                style={
+                  styles.privacyBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.privacyBadgeText
+                  }
+                >
+                  PRIVATE
+                </Text>
+              </View>
+
+
+              <Text
+                style={
+                  styles.privacyText
+                }
+              >
+                Your photo will be
+                shown to signed-in
+                Campus TREAT users.
+                Your exact GPS
+                location is never
+                attached.
+              </Text>
+            </View>
           </>
         )}
       </ScrollView>
@@ -1054,27 +1389,53 @@ export default function TreatMomentScreen() {
 }
 
 
-const styles =
-  StyleSheet.create({
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
-      flex: 1,
+      flex:
+        1,
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors.background,
+    },
+
+
+    scrollView: {
+      flex:
+        1,
+
+      backgroundColor:
+        theme.colors.background,
     },
 
 
     content: {
-      padding: 22,
+      width:
+        '100%',
 
-      paddingTop: 60,
+      maxWidth:
+        760,
 
-      paddingBottom: 60,
+      alignSelf:
+        'center',
+
+      padding:
+        22,
+
+      paddingTop:
+        60,
+
+      paddingBottom:
+        60,
     },
 
 
     loadingContainer: {
-      flex: 1,
+      flex:
+        1,
 
       alignItems:
         'center',
@@ -1083,200 +1444,202 @@ const styles =
         'center',
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors.background,
     },
 
 
     loadingText: {
-      marginTop: 12,
+      marginTop:
+        12,
 
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
+    },
+
+
+    backButton: {
+      alignSelf:
+        'flex-start',
     },
 
 
     backText: {
-      color: '#006633',
+      color:
+        theme.colors.primary,
 
-      fontSize: 16,
+      fontSize:
+        16,
 
-      fontWeight: '600',
+      fontWeight:
+        '600',
 
-      marginBottom: 20,
+      marginBottom:
+        20,
+    },
+
+
+    eyebrow: {
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        1.2,
+
+      marginBottom:
+        6,
     },
 
 
     title: {
-      fontSize: 29,
+      fontSize:
+        29,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
 
-      color: '#111827',
+      color:
+        theme.colors.text,
     },
 
 
     subtitle: {
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
 
-      fontSize: 15,
+      fontSize:
+        15,
 
-      lineHeight: 22,
+      lineHeight:
+        22,
 
-      marginTop: 7,
+      marginTop:
+        7,
 
-      marginBottom: 30,
+      marginBottom:
+        30,
+    },
+
+
+    sectionHeading: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      marginTop:
+        14,
+
+      marginBottom:
+        12,
+    },
+
+
+    stepBadge: {
+      width:
+        27,
+
+      height:
+        27,
+
+      borderRadius:
+        14,
+
+      backgroundColor:
+        theme.colors.primary,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      marginRight:
+        9,
+    },
+
+
+    stepBadgeText: {
+      color:
+        theme.colors.primaryText,
+
+      fontWeight:
+        '800',
+
+      fontSize:
+        12,
     },
 
 
     sectionTitle: {
-      fontSize: 18,
+      fontSize:
+        18,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
 
-      color: '#111827',
-
-      marginTop: 10,
-
-      marginBottom: 12,
+      color:
+        theme.colors.text,
     },
 
 
     selectionCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
-      borderWidth: 2,
+      borderWidth:
+        2,
 
       borderColor:
-        '#E5E7EB',
+        theme.colors.border,
 
-      borderRadius: 16,
+      borderRadius:
+        16,
 
-      padding: 15,
+      padding:
+        15,
 
-      marginBottom: 10,
+      marginBottom:
+        10,
 
-      flexDirection: 'row',
+      flexDirection:
+        'row',
 
-      alignItems: 'center',
+      alignItems:
+        'center',
     },
 
 
     selectionCardSelected: {
       borderColor:
-        '#006633',
+        theme.colors.primary,
 
       backgroundColor:
-        '#F0F8F3',
+        theme.colors.primarySoft,
     },
 
 
     selectionRadio: {
-      width: 23,
+      width:
+        23,
 
-      height: 23,
+      height:
+        23,
 
-      borderRadius: 12,
+      borderRadius:
+        12,
 
-      borderWidth: 2,
-
-      borderColor:
-        '#006633',
-
-      alignItems: 'center',
-
-      justifyContent:
-        'center',
-
-      marginRight: 12,
-    },
-
-
-    selectionRadioInner: {
-      width: 11,
-
-      height: 11,
-
-      borderRadius: 6,
-
-      backgroundColor:
-        '#006633',
-    },
-
-
-    selectionText: {
-      flex: 1,
-    },
-
-
-    goalTitle: {
-      color: '#111827',
-
-      fontSize: 16,
-
-      fontWeight: '700',
-    },
-
-
-    treatText: {
-      color: '#006633',
-
-      marginTop: 4,
-    },
-
-
-    locationCard: {
-      backgroundColor:
-        '#FFFFFF',
-
-      borderWidth: 2,
+      borderWidth:
+        2,
 
       borderColor:
-        '#E5E7EB',
-
-      borderRadius: 16,
-
-      padding: 15,
-
-      marginBottom: 10,
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-    },
-
-
-    locationName: {
-      color: '#111827',
-
-      fontSize: 16,
-
-      fontWeight: '600',
-    },
-
-
-    locationCategory: {
-      color: '#6B7280',
-
-      fontSize: 13,
-
-      marginTop: 3,
-    },
-
-
-    photoButton: {
-      height: 190,
-
-      borderWidth: 2,
-
-      borderStyle: 'dashed',
-
-      borderColor:
-        '#9CA3AF',
-
-      borderRadius: 18,
-
-      backgroundColor:
-        '#FFFFFF',
+        theme.colors.borderStrong,
 
       alignItems:
         'center',
@@ -1284,51 +1647,281 @@ const styles =
       justifyContent:
         'center',
 
-      marginBottom: 24,
+      marginRight:
+        12,
     },
 
 
-    photoEmoji: {
-      fontSize: 40,
+    selectionRadioSelected: {
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    selectionRadioInner: {
+      width:
+        11,
+
+      height:
+        11,
+
+      borderRadius:
+        6,
+
+      backgroundColor:
+        theme.colors.primary,
+    },
+
+
+    selectionText: {
+      flex:
+        1,
+    },
+
+
+    goalTitle: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        16,
+
+      fontWeight:
+        '700',
+    },
+
+
+    treatText: {
+      color:
+        theme.colors.primary,
+
+      marginTop:
+        4,
+
+      fontSize:
+        13,
+
+      fontWeight:
+        '600',
+    },
+
+
+    selectedBadge: {
+      backgroundColor:
+        theme.colors.primary,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        8,
+
+      paddingVertical:
+        5,
+
+      marginLeft:
+        8,
+    },
+
+
+    selectedBadgeText: {
+      color:
+        theme.colors.primaryText,
+
+      fontSize:
+        8,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.5,
+    },
+
+
+    locationCard: {
+      backgroundColor:
+        theme.colors.surface,
+
+      borderWidth:
+        2,
+
+      borderColor:
+        theme.colors.border,
+
+      borderRadius:
+        16,
+
+      padding:
+        15,
+
+      marginBottom:
+        10,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+    },
+
+
+    locationName: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        16,
+
+      fontWeight:
+        '600',
+    },
+
+
+    locationCategory: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        13,
+
+      marginTop:
+        3,
+
+      textTransform:
+        'capitalize',
+    },
+
+
+    photoButton: {
+      height:
+        190,
+
+      borderWidth:
+        2,
+
+      borderStyle:
+        'dashed',
+
+      borderColor:
+        theme.colors.borderStrong,
+
+      borderRadius:
+        18,
+
+      backgroundColor:
+        theme.colors.surface,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      marginBottom:
+        24,
+    },
+
+
+    photoIcon: {
+      width:
+        48,
+
+      height:
+        48,
+
+      borderRadius:
+        24,
+
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    photoIconText: {
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        27,
+
+      lineHeight:
+        30,
+
+      fontWeight:
+        '500',
     },
 
 
     photoTitle: {
-      fontSize: 17,
+      fontSize:
+        17,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
 
-      color: '#111827',
+      color:
+        theme.colors.text,
 
-      marginTop: 8,
+      marginTop:
+        10,
     },
 
 
     photoSubtitle: {
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
 
-      marginTop: 4,
+      marginTop:
+        4,
     },
 
 
     imageContainer: {
-      height: 230,
+      height:
+        230,
 
-      borderRadius: 18,
+      borderRadius:
+        18,
 
-      overflow: 'hidden',
+      overflow:
+        'hidden',
 
-      marginBottom: 24,
+      marginBottom:
+        24,
 
       position:
         'relative',
+
+      backgroundColor:
+        theme.colors.mapContainer,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
     image: {
-      width: '100%',
+      width:
+        '100%',
 
-      height: '100%',
+      height:
+        '100%',
     },
 
 
@@ -1336,46 +1929,59 @@ const styles =
       position:
         'absolute',
 
-      right: 12,
+      right:
+        12,
 
-      bottom: 12,
+      bottom:
+        12,
 
       backgroundColor:
-        'rgba(0, 0, 0, 0.72)',
+        'rgba(0, 0, 0, 0.78)',
 
-      paddingHorizontal: 13,
+      paddingHorizontal:
+        13,
 
-      paddingVertical: 8,
+      paddingVertical:
+        8,
 
-      borderRadius: 12,
+      borderRadius:
+        12,
     },
 
 
     changePhotoText: {
-      color: '#FFFFFF',
+      color:
+        '#FFFFFF',
 
-      fontWeight: '600',
+      fontWeight:
+        '600',
     },
 
 
     captionInput: {
-      minHeight: 110,
+      minHeight:
+        110,
 
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.inputBackground,
 
-      borderWidth: 1,
+      borderWidth:
+        1,
 
       borderColor:
-        '#E5E7EB',
+        theme.colors.borderStrong,
 
-      borderRadius: 15,
+      borderRadius:
+        15,
 
-      padding: 15,
+      padding:
+        15,
 
-      fontSize: 16,
+      fontSize:
+        16,
 
-      color: '#111827',
+      color:
+        theme.colors.text,
 
       textAlignVertical:
         'top',
@@ -1383,115 +1989,236 @@ const styles =
 
 
     characterCount: {
-      textAlign: 'right',
+      textAlign:
+        'right',
 
-      color: '#9CA3AF',
+      color:
+        theme.colors.textMuted,
 
-      fontSize: 12,
+      fontSize:
+        12,
 
-      marginTop: 5,
+      marginTop:
+        5,
 
-      marginBottom: 22,
+      marginBottom:
+        22,
     },
 
 
     postButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
-      borderRadius: 15,
+      borderRadius:
+        15,
 
-      paddingVertical: 16,
+      paddingVertical:
+        16,
 
-      alignItems: 'center',
+      alignItems:
+        'center',
     },
 
 
     postButtonDisabled: {
-      opacity: 0.6,
+      opacity:
+        0.6,
     },
 
 
     postButtonText: {
-      color: '#FFFFFF',
+      color:
+        theme.colors.primaryText,
 
-      fontSize: 16,
+      fontSize:
+        16,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
+    },
+
+
+    privacyCard: {
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      borderRadius:
+        14,
+
+      padding:
+        14,
+
+      marginTop:
+        16,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primarySoftText,
+    },
+
+
+    privacyBadge: {
+      backgroundColor:
+        theme.colors.primary,
+
+      borderRadius:
+        7,
+
+      paddingHorizontal:
+        8,
+
+      paddingVertical:
+        6,
+
+      marginRight:
+        11,
+    },
+
+
+    privacyBadgeText: {
+      color:
+        theme.colors.primaryText,
+
+      fontSize:
+        8,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.6,
     },
 
 
     privacyText: {
-      textAlign: 'center',
+      flex:
+        1,
 
-      color: '#6B7280',
+      color:
+        theme.colors.textSecondary,
 
-      fontSize: 12,
+      fontSize:
+        12,
 
-      lineHeight: 18,
-
-      marginTop: 16,
-
-      paddingHorizontal: 10,
+      lineHeight:
+        18,
     },
 
 
     emptyCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
-      borderRadius: 18,
+      borderRadius:
+        18,
 
-      padding: 28,
+      padding:
+        28,
 
-      alignItems: 'center',
+      alignItems:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
-    emptyEmoji: {
-      fontSize: 45,
+    emptyBadge: {
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        12,
+
+      paddingVertical:
+        7,
+    },
+
+
+    emptyBadgeText: {
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.8,
     },
 
 
     emptyTitle: {
-      fontSize: 20,
+      fontSize:
+        20,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
 
-      color: '#111827',
+      color:
+        theme.colors.text,
 
-      marginTop: 12,
+      marginTop:
+        12,
     },
 
 
     emptyText: {
-      textAlign: 'center',
+      textAlign:
+        'center',
 
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
 
-      lineHeight: 21,
+      lineHeight:
+        21,
 
-      marginTop: 7,
+      marginTop:
+        7,
     },
 
 
     goalsButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
-      borderRadius: 13,
+      borderRadius:
+        13,
 
-      paddingHorizontal: 24,
+      paddingHorizontal:
+        24,
 
-      paddingVertical: 13,
+      paddingVertical:
+        13,
 
-      marginTop: 20,
+      marginTop:
+        20,
     },
 
 
     goalsButtonText: {
-      color: '#FFFFFF',
+      color:
+        theme.colors.primaryText,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
     },
   });
+}

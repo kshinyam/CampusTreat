@@ -7,9 +7,57 @@
   z-index: 0;
 }
 
+
+/* ================================
+   DARK MAP TILES
+   ================================ */
+
+.campus-leaflet-map--dark {
+  background: #171d1a;
+}
+
+.campus-leaflet-map--dark .leaflet-tile-pane {
+  filter:
+    brightness(0.68)
+    invert(1)
+    contrast(1.18)
+    hue-rotate(180deg)
+    saturate(0.72);
+}
+
+
+/* ================================
+   LEAFLET CONTROLS
+   ================================ */
+
 .campus-leaflet-map .leaflet-control-attribution {
   font-size: 10px;
 }
+
+.campus-leaflet-map--dark .leaflet-control-zoom a {
+  background: #161c19;
+  color: #f5f7f6;
+  border-color: #29332e;
+}
+
+.campus-leaflet-map--dark .leaflet-control-zoom a:hover {
+  background: #202923;
+  color: #74d69c;
+}
+
+.campus-leaflet-map--dark .leaflet-control-attribution {
+  background: rgba(22, 28, 25, 0.88);
+  color: #a9b2ad;
+}
+
+.campus-leaflet-map--dark .leaflet-control-attribution a {
+  color: #74d69c;
+}
+
+
+/* ================================
+   CUSTOM CAMPUS MARKERS
+   ================================ */
 
 .campus-map-marker-wrapper {
   background: transparent !important;
@@ -31,18 +79,56 @@
   border: 3px solid #006633;
   border-radius: 13px;
 
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    0 3px 10px
+    rgba(0, 0, 0, 0.22);
 
   color: #111827;
+
   white-space: nowrap;
   user-select: none;
+
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
 }
+
+.campus-map-marker:hover {
+  transform: translateY(-2px);
+}
+
+
+/* Dark marker */
+
+.campus-map-marker--dark {
+  background: #161c19;
+  border-color: #4dba7a;
+  color: #f5f7f6;
+
+  box-shadow:
+    0 4px 14px
+    rgba(0, 0, 0, 0.5);
+}
+
+
+/* Checked-in marker */
 
 .campus-map-marker--checked {
   background: #006633;
   border-color: #ffffff;
   color: #ffffff;
 }
+
+.campus-map-marker--dark.campus-map-marker--checked {
+  background: #4dba7a;
+  border-color: #f5f7f6;
+  color: #07150d;
+}
+
+
+/* Marker top row */
 
 .campus-map-marker__top {
   display: flex;
@@ -55,6 +141,9 @@
   font-weight: 800;
   letter-spacing: 0.5px;
 }
+
+
+/* Activity counter */
 
 .campus-map-marker__count {
   display: flex;
@@ -75,10 +164,26 @@
   font-weight: 800;
 }
 
-.campus-map-marker--checked .campus-map-marker__count {
+.campus-map-marker--dark
+.campus-map-marker__count {
+  background: #4dba7a;
+  color: #07150d;
+}
+
+.campus-map-marker--checked
+.campus-map-marker__count {
   background: #ffffff;
   color: #006633;
 }
+
+.campus-map-marker--dark.campus-map-marker--checked
+.campus-map-marker__count {
+  background: #07150d;
+  color: #74d69c;
+}
+
+
+/* Marker building label */
 
 .campus-map-marker__label {
   margin-top: 2px;
@@ -91,6 +196,11 @@
   font-size: 9px;
   font-weight: 600;
 }
+
+
+/* ================================
+   MOBILE WEB
+   ================================ */
 
 @media (max-width: 700px) {
   .campus-leaflet-map {

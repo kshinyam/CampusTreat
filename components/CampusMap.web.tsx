@@ -2,6 +2,7 @@
   createElement,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -29,6 +30,14 @@ import {
   supabase,
 } from '../lib/supabase';
 
+import {
+  useAppTheme,
+} from '../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../lib/theme';
+
 
 type LeafletModule =
   typeof import('leaflet');
@@ -44,40 +53,83 @@ type LeafletLayerGroup =
 
 type CampusLocation = {
   id: string;
+
   campus_code: string;
+
   name: string;
+
   short_name: string;
+
   category: string;
+
   latitude: number;
+
   longitude: number;
 };
 
 
 type ActivityRow = {
   location_id: string;
-  active_count: number | string;
+
+  active_count:
+    | number
+    | string;
 };
 
 
 type TreatMoment = {
   id: string;
+
   user_id: string;
+
   location_id: string;
+
   image_path: string;
-  caption: string | null;
+
+  caption:
+    | string
+    | null;
+
   created_at: string;
+
   username: string;
-  signed_url: string | null;
+
+  signed_url:
+    | string
+    | null;
 };
 
 
 const GMU_CENTER = {
-  latitude: 38.8304,
-  longitude: -77.307,
+  latitude:
+    38.8304,
+
+  longitude:
+    -77.307,
 };
 
 
 export default function CampusMapWebScreen() {
+  const {
+    theme,
+    isDark,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   const [
     locations,
     setLocations,
@@ -92,7 +144,10 @@ export default function CampusMapWebScreen() {
     setActivity,
   ] =
     useState<
-      Record<string, number>
+      Record<
+        string,
+        number
+      >
     >({});
 
 
@@ -163,7 +218,9 @@ export default function CampusMapWebScreen() {
 
 
   const mapContainerRef =
-    useRef<any>(null);
+    useRef<any>(
+      null
+    );
 
 
   const leafletModuleRef =
@@ -194,7 +251,8 @@ export default function CampusMapWebScreen() {
   useEffect(() => {
     if (
       loading ||
-      typeof window === 'undefined' ||
+      typeof window ===
+        'undefined' ||
       !mapContainerRef.current ||
       leafletMapRef.current
     ) {
@@ -202,13 +260,16 @@ export default function CampusMapWebScreen() {
     }
 
 
-    let cancelled = false;
+    let cancelled =
+      false;
 
 
     async function createMap() {
       try {
         const L =
-          await import('leaflet');
+          await import(
+            'leaflet'
+          );
 
 
         if (
@@ -227,11 +288,19 @@ export default function CampusMapWebScreen() {
         const map =
           L.map(
             mapContainerRef.current,
+
             {
-              zoomControl: true,
-              attributionControl: true,
-              minZoom: 14,
-              maxZoom: 19,
+              zoomControl:
+                true,
+
+              attributionControl:
+                true,
+
+              minZoom:
+                14,
+
+              maxZoom:
+                19,
             }
           );
 
@@ -241,24 +310,31 @@ export default function CampusMapWebScreen() {
             GMU_CENTER.latitude,
             GMU_CENTER.longitude,
           ],
+
           16
         );
 
 
         L.tileLayer(
           'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+
           {
-            maxZoom: 19,
+            maxZoom:
+              19,
 
             attribution:
               '© OpenStreetMap contributors',
           }
-        ).addTo(map);
+        ).addTo(
+          map
+        );
 
 
         const markerLayer =
           L.layerGroup()
-            .addTo(map);
+            .addTo(
+              map
+            );
 
 
         leafletMapRef.current =
@@ -269,18 +345,24 @@ export default function CampusMapWebScreen() {
           markerLayer;
 
 
-        setMapReady(true);
+        setMapReady(
+          true
+        );
 
 
         window.setTimeout(
           () => {
             map.invalidateSize();
           },
+
           0
         );
-      } catch (error) {
+      } catch (
+        error
+      ) {
         console.error(
           'Could not initialize Leaflet map:',
+
           error
         );
       }
@@ -291,7 +373,8 @@ export default function CampusMapWebScreen() {
 
 
     return () => {
-      cancelled = true;
+      cancelled =
+        true;
 
 
       if (
@@ -314,7 +397,9 @@ export default function CampusMapWebScreen() {
         null;
 
 
-      setMapReady(false);
+      setMapReady(
+        false
+      );
     };
   }, [
     loading,
@@ -348,7 +433,9 @@ export default function CampusMapWebScreen() {
 
 
     locations.forEach(
-      (location) => {
+      (
+        location
+      ) => {
         const count =
           getActiveCount(
             location.id
@@ -360,13 +447,28 @@ export default function CampusMapWebScreen() {
           location.id;
 
 
+        const markerClasses = [
+          'campus-map-marker',
+
+          isDark
+            ? 'campus-map-marker--dark'
+            : '',
+
+          checkedIn
+            ? 'campus-map-marker--checked'
+            : '',
+        ]
+          .filter(
+            Boolean
+          )
+          .join(
+            ' '
+          );
+
+
         const markerHtml =
           `
-          <div class="campus-map-marker${
-            checkedIn
-              ? ' campus-map-marker--checked'
-              : ''
-          }">
+          <div class="${markerClasses}">
             <div class="campus-map-marker__top">
               <span class="campus-map-marker__code">
                 ${escapeHtml(
@@ -398,17 +500,15 @@ export default function CampusMapWebScreen() {
             html:
               markerHtml,
 
-            iconSize:
-              [
-                88,
-                52,
-              ],
+            iconSize: [
+              88,
+              52,
+            ],
 
-            iconAnchor:
-              [
-                44,
-                52,
-              ],
+            iconAnchor: [
+              44,
+              52,
+            ],
           });
 
 
@@ -418,10 +518,12 @@ export default function CampusMapWebScreen() {
               location.latitude,
               location.longitude,
             ],
+
             {
               icon,
 
-              keyboard: true,
+              keyboard:
+                true,
 
               title:
                 `${location.name}: ${count} active`,
@@ -431,6 +533,7 @@ export default function CampusMapWebScreen() {
 
         marker.on(
           'click',
+
           () => {
             setSelectedLocation(
               location
@@ -442,9 +545,12 @@ export default function CampusMapWebScreen() {
                 location.latitude,
                 location.longitude,
               ],
+
               18,
+
               {
-                duration: 0.6,
+                duration:
+                  0.6,
               }
             );
           }
@@ -461,6 +567,7 @@ export default function CampusMapWebScreen() {
     locations,
     activity,
     myLocationId,
+    isDark,
   ]);
 
 
@@ -479,15 +586,20 @@ export default function CampusMapWebScreen() {
           .getUser();
 
 
-      if (userError) {
+      if (
+        userError
+      ) {
         throw userError;
       }
 
 
-      if (!user) {
+      if (
+        !user
+      ) {
         router.replace(
           '/login'
         );
+
 
         return;
       }
@@ -522,16 +634,20 @@ export default function CampusMapWebScreen() {
           )
           .eq(
             'campus_code',
+
             'GMU_FAIRFAX'
           )
           .eq(
             'is_active',
+
             true
           )
           .order(
             'name',
+
             {
-              ascending: true,
+              ascending:
+                true,
             }
           );
 
@@ -583,7 +699,9 @@ export default function CampusMapWebScreen() {
           []
         ) as ActivityRow[]
       ).forEach(
-        (row) => {
+        (
+          row
+        ) => {
           activityMap[
             row.location_id
           ] =
@@ -614,20 +732,26 @@ export default function CampusMapWebScreen() {
           )
           .is(
             'ended_at',
+
             null
           )
           .gt(
             'expires_at',
+
             new Date()
               .toISOString()
           )
           .order(
             'started_at',
+
             {
-              ascending: false,
+              ascending:
+                false,
             }
           )
-          .limit(1)
+          .limit(
+            1
+          )
           .maybeSingle();
 
 
@@ -661,11 +785,15 @@ export default function CampusMapWebScreen() {
           )
           .order(
             'created_at',
+
             {
-              ascending: false,
+              ascending:
+                false,
             }
           )
-          .limit(6);
+          .limit(
+            6
+          );
 
 
       if (
@@ -684,7 +812,9 @@ export default function CampusMapWebScreen() {
         Array.from(
           new Set(
             momentRows.map(
-              (moment) =>
+              (
+                moment
+              ) =>
                 moment.user_id
             )
           )
@@ -721,6 +851,7 @@ export default function CampusMapWebScreen() {
             )
             .in(
               'user_id',
+
               userIds
             );
 
@@ -736,7 +867,9 @@ export default function CampusMapWebScreen() {
           profileData ??
           []
         ).forEach(
-          (profile) => {
+          (
+            profile
+          ) => {
             usernameMap[
               profile.user_id
             ] =
@@ -767,6 +900,7 @@ export default function CampusMapWebScreen() {
                   )
                   .createSignedUrl(
                     moment.image_path,
+
                     3600
                   );
 
@@ -776,6 +910,7 @@ export default function CampusMapWebScreen() {
               ) {
                 console.warn(
                   'Could not load TREAT image:',
+
                   signedError.message
                 );
               }
@@ -813,7 +948,7 @@ export default function CampusMapWebScreen() {
       setMyLocationId(
         myCheckin
           ?.location_id ??
-          null
+        null
       );
 
 
@@ -827,18 +962,24 @@ export default function CampusMapWebScreen() {
           ?.location_id
       ) {
         const checkedLocation =
-          loadedLocations.find(
-            (location) =>
-              location.id ===
-              myCheckin.location_id
-          );
+          loadedLocations
+            .find(
+              (
+                location
+              ) =>
+                location.id ===
+                myCheckin
+                  .location_id
+            );
 
 
         if (
           checkedLocation
         ) {
           setSelectedLocation(
-            (current) =>
+            (
+              current
+            ) =>
               current ??
               checkedLocation
           );
@@ -849,17 +990,27 @@ export default function CampusMapWebScreen() {
     ) {
       Alert.alert(
         'Could not load campus activity',
+
         error.message
       );
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      setLoading(
+        false
+      );
+
+
+      setRefreshing(
+        false
+      );
     }
   }
 
 
   async function refresh() {
-    setRefreshing(true);
+    setRefreshing(
+      true
+    );
+
 
     await loadMapData();
   }
@@ -881,6 +1032,7 @@ export default function CampusMapWebScreen() {
         await supabase
           .rpc(
             'set_campus_checkin',
+
             {
               p_location_id:
                 location.id,
@@ -888,7 +1040,9 @@ export default function CampusMapWebScreen() {
           );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
@@ -909,10 +1063,13 @@ export default function CampusMapWebScreen() {
     ) {
       Alert.alert(
         'Could not check in',
+
         error.message
       );
     } finally {
-      setCheckingIn(null);
+      setCheckingIn(
+        null
+      );
     }
   }
 
@@ -933,7 +1090,9 @@ export default function CampusMapWebScreen() {
           );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
@@ -944,10 +1103,13 @@ export default function CampusMapWebScreen() {
     ) {
       Alert.alert(
         'Could not end check-in',
+
         error.message
       );
     } finally {
-      setCheckingIn(null);
+      setCheckingIn(
+        null
+      );
     }
   }
 
@@ -967,9 +1129,12 @@ export default function CampusMapWebScreen() {
           location.latitude,
           location.longitude,
         ],
+
         18,
+
         {
-          duration: 0.6,
+          duration:
+            0.6,
         }
       );
   }
@@ -982,9 +1147,12 @@ export default function CampusMapWebScreen() {
           GMU_CENTER.latitude,
           GMU_CENTER.longitude,
         ],
+
         16,
+
         {
-          duration: 0.6,
+          duration:
+            0.6,
         }
       );
 
@@ -996,7 +1164,8 @@ export default function CampusMapWebScreen() {
 
 
   function getActiveCount(
-    locationId: string
+    locationId:
+      string
   ) {
     return (
       activity[
@@ -1008,13 +1177,18 @@ export default function CampusMapWebScreen() {
 
 
   function getMomentCount(
-    locationId: string
+    locationId:
+      string
   ) {
-    return moments.filter(
-      (moment) =>
-        moment.location_id ===
-        locationId
-    ).length;
+    return moments
+      .filter(
+        (
+          moment
+        ) =>
+          moment.location_id ===
+          locationId
+      )
+      .length;
   }
 
 
@@ -1028,18 +1202,23 @@ export default function CampusMapWebScreen() {
           total,
           value
         ) =>
-          total + value,
+          total +
+          value,
+
         0
       );
   }
 
 
   function getLocationName(
-    locationId: string
+    locationId:
+      string
   ) {
     return (
       locations.find(
-        (location) =>
+        (
+          location
+        ) =>
           location.id ===
           locationId
       )
@@ -1061,7 +1240,9 @@ export default function CampusMapWebScreen() {
     const words =
       source
         .trim()
-        .split(/\s+/);
+        .split(
+          /\s+/
+        );
 
 
     if (
@@ -1070,10 +1251,16 @@ export default function CampusMapWebScreen() {
     ) {
       return words
         .map(
-          (word) =>
-            word.charAt(0)
+          (
+            word
+          ) =>
+            word.charAt(
+              0
+            )
         )
-        .join('')
+        .join(
+          ''
+        )
         .slice(
           0,
           3
@@ -1092,48 +1279,61 @@ export default function CampusMapWebScreen() {
 
 
   function escapeHtml(
-    value: string
+    value:
+      string
   ) {
     return value
       .replace(
         /&/g,
+
         '&amp;'
       )
       .replace(
         /</g,
+
         '&lt;'
       )
       .replace(
         />/g,
+
         '&gt;'
       )
       .replace(
         /"/g,
+
         '&quot;'
       )
       .replace(
         /'/g,
+
         '&#039;'
       );
   }
 
 
   function formatMomentDate(
-    value: string
+    value:
+      string
   ) {
     return new Date(
       value
     ).toLocaleDateString(
       'en-US',
+
       {
-        month: 'short',
-        day: 'numeric',
+        month:
+          'short',
+
+        day:
+          'numeric',
       }
     );
   }
 
 
-  if (loading) {
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -1142,7 +1342,9 @@ export default function CampusMapWebScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -1182,6 +1384,12 @@ export default function CampusMapWebScreen() {
       ? myLocationId ===
         selectedLocation.id
       : false;
+
+
+  const mapClassName =
+    isDark
+      ? 'campus-leaflet-map campus-leaflet-map--dark'
+      : 'campus-leaflet-map campus-leaflet-map--light';
 
 
   return (
@@ -1242,7 +1450,9 @@ export default function CampusMapWebScreen() {
               styles.activeNumber
             }
           >
-            {totalActive}
+            {
+              totalActive
+            }
           </Text>
 
           <Text
@@ -1250,7 +1460,8 @@ export default function CampusMapWebScreen() {
               styles.activeLabel
             }
           >
-            {totalActive === 1
+            {totalActive ===
+            1
               ? 'student active'
               : 'students active'}
           </Text>
@@ -1276,6 +1487,7 @@ export default function CampusMapWebScreen() {
             PRIVATE
           </Text>
         </View>
+
 
         <View
           style={
@@ -1366,7 +1578,9 @@ export default function CampusMapWebScreen() {
             {refreshing ? (
               <ActivityIndicator
                 size="small"
-                color="#006633"
+                color={
+                  theme.colors.primary
+                }
               />
             ) : (
               <Text
@@ -1389,12 +1603,13 @@ export default function CampusMapWebScreen() {
       >
         {createElement(
           'div',
+
           {
             ref:
               mapContainerRef,
 
             className:
-              'campus-leaflet-map',
+              mapClassName,
 
             role:
               'application',
@@ -1576,6 +1791,7 @@ export default function CampusMapWebScreen() {
                 </Text>
               </View>
 
+
               <TouchableOpacity
                 style={
                   styles.endButton
@@ -1591,7 +1807,9 @@ export default function CampusMapWebScreen() {
                 {checkingIn ===
                 'ending' ? (
                   <ActivityIndicator
-                    color="#DC2626"
+                    color={
+                      theme.colors.danger
+                    }
                   />
                 ) : (
                   <Text
@@ -1622,7 +1840,10 @@ export default function CampusMapWebScreen() {
               {checkingIn ===
               selectedLocation.id ? (
                 <ActivityIndicator
-                  color="#FFFFFF"
+                  color={
+                    theme.colors
+                      .primaryText
+                  }
                 />
               ) : (
                 <Text
@@ -1671,7 +1892,9 @@ export default function CampusMapWebScreen() {
         }
       >
         {locations.map(
-          (location) => {
+          (
+            location
+          ) => {
             const activeCount =
               getActiveCount(
                 location.id
@@ -1944,7 +2167,9 @@ export default function CampusMapWebScreen() {
           }
         >
           {moments.map(
-            (moment) => (
+            (
+              moment
+            ) => (
               <View
                 key={
                   moment.id
@@ -2052,629 +2277,1283 @@ export default function CampusMapWebScreen() {
 }
 
 
-const styles =
-  StyleSheet.create({
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
-      flex: 1,
+      flex:
+        1,
+
       backgroundColor:
-        '#F4F7F5',
+        theme.colors.background,
     },
+
 
     content: {
-      width: '100%',
-      maxWidth: 1180,
-      alignSelf: 'center',
-      paddingHorizontal: 24,
-      paddingTop: 48,
-      paddingBottom: 80,
+      width:
+        '100%',
+
+      maxWidth:
+        1180,
+
+      alignSelf:
+        'center',
+
+      paddingHorizontal:
+        24,
+
+      paddingTop:
+        48,
+
+      paddingBottom:
+        80,
     },
+
 
     loadingContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
+      flex:
+        1,
+
+      justifyContent:
+        'center',
+
+      alignItems:
+        'center',
+
       backgroundColor:
-        '#F4F7F5',
+        theme.colors.background,
     },
 
+
     loadingText: {
-      marginTop: 12,
-      color: '#6B7280',
+      marginTop:
+        12,
+
+      color:
+        theme.colors.textMuted,
     },
+
 
     hero: {
       backgroundColor:
-        '#006633',
-      borderRadius: 24,
-      padding: 32,
-      flexDirection: 'row',
-      alignItems: 'center',
+        theme.colors.hero,
+
+      borderRadius:
+        24,
+
+      padding:
+        32,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
       justifyContent:
         'space-between',
-      marginBottom: 18,
+
+      marginBottom:
+        18,
+
+      borderWidth:
+        theme.mode ===
+        'dark'
+          ? 1
+          : 0,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     heroText: {
-      flex: 1,
-      paddingRight: 30,
+      flex:
+        1,
+
+      paddingRight:
+        30,
     },
+
 
     eyebrow: {
-      color: '#BCE0C8',
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 1.5,
-      marginBottom: 8,
+      color:
+        theme.colors.heroSubtext,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        1.5,
+
+      marginBottom:
+        8,
     },
+
 
     title: {
-      color: '#FFFFFF',
-      fontSize: 34,
-      fontWeight: '800',
+      color:
+        theme.colors.heroText,
+
+      fontSize:
+        34,
+
+      fontWeight:
+        '800',
     },
+
 
     subtitle: {
-      color: '#D9EFE1',
-      fontSize: 15,
-      lineHeight: 23,
-      marginTop: 10,
-      maxWidth: 610,
+      color:
+        theme.colors.heroSubtext,
+
+      fontSize:
+        15,
+
+      lineHeight:
+        23,
+
+      marginTop:
+        10,
+
+      maxWidth:
+        610,
     },
+
 
     activeSummary: {
-      minWidth: 150,
+      minWidth:
+        150,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      padding: 20,
-      alignItems: 'center',
+        theme.colors.surface,
+
+      borderRadius:
+        18,
+
+      padding:
+        20,
+
+      alignItems:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     activeNumber: {
-      color: '#006633',
-      fontSize: 38,
-      fontWeight: '800',
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        38,
+
+      fontWeight:
+        '800',
     },
 
+
     activeLabel: {
-      color: '#4B5563',
-      fontSize: 12,
-      fontWeight: '600',
-      marginTop: 3,
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '600',
+
+      marginTop:
+        3,
     },
+
 
     privacyBanner: {
       backgroundColor:
-        '#E4F2E9',
-      borderRadius: 16,
-      padding: 16,
-      marginBottom: 30,
-      flexDirection: 'row',
-      alignItems: 'center',
+        theme.colors.primarySoft,
+
+      borderRadius:
+        16,
+
+      padding:
+        16,
+
+      marginBottom:
+        30,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primarySoftText,
     },
+
 
     privacyTag: {
       backgroundColor:
-        '#006633',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
-      marginRight: 13,
+        theme.colors.primary,
+
+      borderRadius:
+        8,
+
+      paddingHorizontal:
+        10,
+
+      paddingVertical:
+        7,
+
+      marginRight:
+        13,
     },
+
 
     privacyTagText: {
-      color: '#FFFFFF',
-      fontSize: 9,
-      fontWeight: '800',
-      letterSpacing: 0.7,
+      color:
+        theme.colors.primaryText,
+
+      fontSize:
+        9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.7,
     },
+
 
     privacyContent: {
-      flex: 1,
+      flex:
+        1,
     },
+
 
     privacyTitle: {
-      color: '#006633',
-      fontWeight: '700',
-      fontSize: 14,
+      color:
+        theme.colors.primarySoftText,
+
+      fontWeight:
+        '700',
+
+      fontSize:
+        14,
     },
+
 
     privacyText: {
-      color: '#4B5563',
-      fontSize: 13,
-      lineHeight: 19,
-      marginTop: 4,
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        13,
+
+      lineHeight:
+        19,
+
+      marginTop:
+        4,
     },
+
 
     sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
       justifyContent:
         'space-between',
-      marginBottom: 15,
-      marginTop: 12,
+
+      marginBottom:
+        15,
+
+      marginTop:
+        12,
     },
+
 
     sectionTitle: {
-      color: '#111827',
-      fontSize: 22,
-      fontWeight: '800',
+      color:
+        theme.colors.text,
+
+      fontSize:
+        22,
+
+      fontWeight:
+        '800',
     },
+
 
     sectionSubtitle: {
-      color: '#6B7280',
-      marginTop: 4,
-      fontSize: 13,
+      color:
+        theme.colors.textMuted,
+
+      marginTop:
+        4,
+
+      fontSize:
+        13,
     },
+
 
     mapActions: {
-      flexDirection: 'row',
-      gap: 8,
+      flexDirection:
+        'row',
+
+      gap:
+        8,
     },
+
 
     secondaryButton: {
-      borderWidth: 1,
+      borderWidth:
+        1,
+
       borderColor:
-        '#D1D5DB',
+        theme.colors.borderStrong,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+        theme.colors.surface,
+
+      borderRadius:
+        12,
+
+      paddingHorizontal:
+        16,
+
+      paddingVertical:
+        10,
     },
+
 
     secondaryButtonText: {
-      color: '#374151',
-      fontWeight: '700',
+      color:
+        theme.colors.textSecondary,
+
+      fontWeight:
+        '700',
     },
+
 
     refreshButton: {
-      borderWidth: 1,
+      borderWidth:
+        1,
+
       borderColor:
-        '#BCD6C5',
+        theme.colors.primary,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 12,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
-      minWidth: 90,
-      alignItems: 'center',
+        theme.colors.surface,
+
+      borderRadius:
+        12,
+
+      paddingHorizontal:
+        18,
+
+      paddingVertical:
+        10,
+
+      minWidth:
+        90,
+
+      alignItems:
+        'center',
     },
 
+
     refreshText: {
-      color: '#006633',
-      fontWeight: '700',
+      color:
+        theme.colors.primary,
+
+      fontWeight:
+        '700',
     },
+
 
     mapCard: {
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 20,
-      padding: 8,
-      borderWidth: 1,
+        theme.colors.surface,
+
+      borderRadius:
+        20,
+
+      padding:
+        8,
+
+      borderWidth:
+        1,
+
       borderColor:
-        '#E5E7EB',
+        theme.colors.border,
     },
 
+
     mapNote: {
-      color: '#6B7280',
-      fontSize: 11,
-      lineHeight: 17,
-      marginTop: 8,
-      marginBottom: 16,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      lineHeight:
+        17,
+
+      marginTop:
+        8,
+
+      marginBottom:
+        16,
     },
+
 
     selectedCard: {
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      borderWidth: 2,
+        theme.colors.surface,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        2,
+
       borderColor:
-        '#006633',
-      padding: 20,
-      marginBottom: 26,
+        theme.colors.primary,
+
+      padding:
+        20,
+
+      marginBottom:
+        26,
     },
+
 
     selectedHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
     },
+
 
     locationCode: {
-      minWidth: 54,
-      height: 48,
-      borderRadius: 12,
+      minWidth:
+        54,
+
+      height:
+        48,
+
+      borderRadius:
+        12,
+
       backgroundColor:
-        '#006633',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 9,
-      marginRight: 13,
+        theme.colors.primary,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      paddingHorizontal:
+        9,
+
+      marginRight:
+        13,
     },
+
 
     locationCodeText: {
-      color: '#FFFFFF',
-      fontWeight: '800',
-      fontSize: 12,
+      color:
+        theme.colors.primaryText,
+
+      fontWeight:
+        '800',
+
+      fontSize:
+        12,
     },
+
 
     selectedInfo: {
-      flex: 1,
+      flex:
+        1,
     },
+
 
     selectedName: {
-      color: '#111827',
-      fontSize: 20,
-      fontWeight: '800',
+      color:
+        theme.colors.text,
+
+      fontSize:
+        20,
+
+      fontWeight:
+        '800',
     },
 
+
     selectedCategory: {
-      color: '#6B7280',
-      marginTop: 3,
-      fontSize: 12,
+      color:
+        theme.colors.textMuted,
+
+      marginTop:
+        3,
+
+      fontSize:
+        12,
+
       textTransform:
         'capitalize',
     },
 
+
     closeText: {
-      color: '#6B7280',
-      fontSize: 12,
-      fontWeight: '700',
-      padding: 6,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '700',
+
+      padding:
+        6,
     },
+
 
     selectedStats: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
+
       backgroundColor:
-        '#F7F8FA',
-      borderRadius: 13,
-      paddingVertical: 13,
-      marginTop: 17,
+        theme.colors.surfaceSecondary,
+
+      borderRadius:
+        13,
+
+      paddingVertical:
+        13,
+
+      marginTop:
+        17,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     selectedStat: {
-      flex: 1,
-      alignItems: 'center',
+      flex:
+        1,
+
+      alignItems:
+        'center',
     },
+
 
     selectedStatNumber: {
-      color: '#006633',
-      fontSize: 24,
-      fontWeight: '800',
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        24,
+
+      fontWeight:
+        '800',
     },
+
 
     selectedStatLabel: {
-      color: '#6B7280',
-      fontSize: 11,
-      marginTop: 2,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      marginTop:
+        2,
     },
+
 
     checkedRow: {
-      flexDirection: 'row',
-      gap: 10,
-      marginTop: 14,
+      flexDirection:
+        'row',
+
+      gap:
+        10,
+
+      marginTop:
+        14,
     },
+
 
     checkedStatus: {
-      flex: 1,
+      flex:
+        1,
+
       backgroundColor:
-        '#E7F3EB',
-      borderRadius: 12,
-      paddingVertical: 12,
-      alignItems: 'center',
+        theme.colors.primarySoft,
+
+      borderRadius:
+        12,
+
+      paddingVertical:
+        12,
+
+      alignItems:
+        'center',
     },
 
+
     checkedStatusText: {
-      color: '#006633',
-      fontWeight: '700',
+      color:
+        theme.colors.primarySoftText,
+
+      fontWeight:
+        '700',
     },
+
 
     checkInButton: {
       backgroundColor:
-        '#006633',
-      borderRadius: 12,
-      paddingVertical: 13,
-      alignItems: 'center',
-      marginTop: 14,
+        theme.colors.primary,
+
+      borderRadius:
+        12,
+
+      paddingVertical:
+        13,
+
+      alignItems:
+        'center',
+
+      marginTop:
+        14,
     },
+
 
     checkInButtonText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color:
+        theme.colors.primaryText,
+
+      fontWeight:
+        '700',
     },
+
 
     endButton: {
-      flex: 1,
-      borderWidth: 1,
+      flex:
+        1,
+
+      borderWidth:
+        1,
+
       borderColor:
-        '#DC2626',
-      borderRadius: 12,
-      paddingVertical: 12,
-      alignItems: 'center',
+        theme.colors.danger,
+
+      borderRadius:
+        12,
+
+      paddingVertical:
+        12,
+
+      alignItems:
+        'center',
     },
+
 
     endButtonText: {
-      color: '#DC2626',
-      fontWeight: '700',
+      color:
+        theme.colors.danger,
+
+      fontWeight:
+        '700',
     },
+
 
     locationGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 16,
-      marginBottom: 32,
+      flexDirection:
+        'row',
+
+      flexWrap:
+        'wrap',
+
+      gap:
+        16,
+
+      marginBottom:
+        32,
     },
 
+
     locationCard: {
-      flexGrow: 1,
-      flexBasis: 290,
-      maxWidth: 370,
-      minWidth: 270,
+      flexGrow:
+        1,
+
+      flexBasis:
+        290,
+
+      maxWidth:
+        370,
+
+      minWidth:
+        270,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      borderWidth: 1,
+        theme.colors.surface,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        1,
+
       borderColor:
-        '#E5E7EB',
-      padding: 20,
+        theme.colors.border,
+
+      padding:
+        20,
     },
+
 
     locationCardActive: {
       borderColor:
-        '#006633',
-      borderWidth: 2,
+        theme.colors.primary,
+
+      borderWidth:
+        2,
+
       backgroundColor:
-        '#F3FAF5',
+        theme.colors.primarySoft,
     },
+
 
     locationTop: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
+
       justifyContent:
         'space-between',
-      alignItems: 'center',
-      marginBottom: 13,
+
+      alignItems:
+        'center',
+
+      marginBottom:
+        13,
     },
 
+
     locationIcon: {
-      minWidth: 54,
-      height: 45,
-      paddingHorizontal: 10,
-      borderRadius: 12,
+      minWidth:
+        54,
+
+      height:
+        45,
+
+      paddingHorizontal:
+        10,
+
+      borderRadius:
+        12,
+
       backgroundColor:
-        '#E7F3EB',
-      alignItems: 'center',
-      justifyContent: 'center',
+        theme.colors.primarySoft,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
     },
+
 
     locationIconActive: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
     },
+
 
     locationIconText: {
-      color: '#006633',
-      fontSize: 12,
-      fontWeight: '800',
-      letterSpacing: 0.5,
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.5,
     },
 
+
     locationIconTextActive: {
-      color: '#FFFFFF',
+      color:
+        theme.colors.primaryText,
     },
+
 
     checkedPill: {
       backgroundColor:
-        '#006633',
-      borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+        theme.colors.primary,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        10,
+
+      paddingVertical:
+        5,
     },
+
 
     checkedPillText: {
-      color: '#FFFFFF',
-      fontSize: 9,
-      fontWeight: '800',
-      letterSpacing: 0.5,
+      color:
+        theme.colors.primaryText,
+
+      fontSize:
+        9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.5,
     },
+
 
     locationName: {
-      color: '#111827',
-      fontSize: 18,
-      fontWeight: '800',
+      color:
+        theme.colors.text,
+
+      fontSize:
+        18,
+
+      fontWeight:
+        '800',
     },
 
+
     locationCategory: {
-      color: '#6B7280',
-      marginTop: 3,
-      fontSize: 12,
+      color:
+        theme.colors.textMuted,
+
+      marginTop:
+        3,
+
+      fontSize:
+        12,
+
       textTransform:
         'capitalize',
     },
 
+
     locationStats: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
       backgroundColor:
-        '#F7F8FA',
-      borderRadius: 12,
-      paddingVertical: 12,
-      marginTop: 17,
+        theme.colors.surfaceSecondary,
+
+      borderRadius:
+        12,
+
+      paddingVertical:
+        12,
+
+      marginTop:
+        17,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
+
 
     stat: {
-      flex: 1,
-      alignItems: 'center',
+      flex:
+        1,
+
+      alignItems:
+        'center',
     },
+
 
     statNumber: {
-      color: '#006633',
-      fontSize: 22,
-      fontWeight: '800',
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        22,
+
+      fontWeight:
+        '800',
     },
+
 
     statLabel: {
-      color: '#6B7280',
-      fontSize: 10,
-      marginTop: 2,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        10,
+
+      marginTop:
+        2,
     },
+
 
     statDivider: {
-      height: 35,
-      width: 1,
+      height:
+        35,
+
+      width:
+        1,
+
       backgroundColor:
-        '#D1D5DB',
+        theme.colors.borderStrong,
     },
+
 
     viewMapButton: {
-      borderWidth: 1,
+      borderWidth:
+        1,
+
       borderColor:
-        '#006633',
-      borderRadius: 12,
-      paddingVertical: 11,
-      alignItems: 'center',
-      marginTop: 15,
+        theme.colors.primary,
+
+      borderRadius:
+        12,
+
+      paddingVertical:
+        11,
+
+      alignItems:
+        'center',
+
+      marginTop:
+        15,
     },
 
+
     viewMapText: {
-      color: '#006633',
-      fontWeight: '700',
+      color:
+        theme.colors.primary,
+
+      fontWeight:
+        '700',
     },
+
 
     shareButton: {
       backgroundColor:
-        '#006633',
-      borderRadius: 12,
-      paddingHorizontal: 18,
-      paddingVertical: 11,
+        theme.colors.primary,
+
+      borderRadius:
+        12,
+
+      paddingHorizontal:
+        18,
+
+      paddingVertical:
+        11,
     },
+
 
     shareButtonText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color:
+        theme.colors.primaryText,
+
+      fontWeight:
+        '700',
     },
+
 
     momentGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 16,
-      marginBottom: 32,
+      flexDirection:
+        'row',
+
+      flexWrap:
+        'wrap',
+
+      gap:
+        16,
+
+      marginBottom:
+        32,
     },
+
 
     momentCard: {
-      flexGrow: 1,
-      flexBasis: 290,
-      maxWidth: 370,
-      minWidth: 270,
+      flexGrow:
+        1,
+
+      flexBasis:
+        290,
+
+      maxWidth:
+        370,
+
+      minWidth:
+        270,
+
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      overflow: 'hidden',
-      borderWidth: 1,
+        theme.colors.surface,
+
+      borderRadius:
+        18,
+
+      overflow:
+        'hidden',
+
+      borderWidth:
+        1,
+
       borderColor:
-        '#E5E7EB',
+        theme.colors.border,
     },
+
 
     momentImage: {
-      width: '100%',
-      height: 190,
+      width:
+        '100%',
+
+      height:
+        190,
+
       backgroundColor:
-        '#E5E7EB',
+        theme.colors.mapContainer,
     },
+
 
     noImage: {
-      height: 190,
+      height:
+        190,
+
       backgroundColor:
-        '#E7F3EB',
-      alignItems: 'center',
-      justifyContent: 'center',
+        theme.colors.primarySoft,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
     },
+
 
     noImageText: {
-      color: '#006633',
-      fontSize: 18,
-      fontWeight: '800',
-      letterSpacing: 1.5,
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        18,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        1.5,
     },
+
 
     momentBody: {
-      padding: 16,
+      padding:
+        16,
     },
+
 
     momentUsername: {
-      color: '#111827',
-      fontSize: 15,
-      fontWeight: '800',
+      color:
+        theme.colors.text,
+
+      fontSize:
+        15,
+
+      fontWeight:
+        '800',
     },
+
 
     momentLocation: {
-      color: '#006633',
-      fontSize: 12,
-      fontWeight: '600',
-      marginTop: 4,
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '600',
+
+      marginTop:
+        4,
     },
+
 
     momentCaption: {
-      color: '#374151',
-      lineHeight: 19,
-      fontSize: 13,
-      marginTop: 9,
+      color:
+        theme.colors.textSecondary,
+
+      lineHeight:
+        19,
+
+      fontSize:
+        13,
+
+      marginTop:
+        9,
     },
 
+
     momentDate: {
-      color: '#9CA3AF',
-      fontSize: 11,
-      marginTop: 8,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      marginTop:
+        8,
     },
+
 
     yourMoment: {
       alignSelf:
         'flex-start',
-      color: '#006633',
+
+      color:
+        theme.colors.primarySoftText,
+
       backgroundColor:
-        '#E7F3EB',
-      borderRadius: 999,
-      paddingHorizontal: 9,
-      paddingVertical: 4,
-      fontSize: 10,
-      fontWeight: '700',
-      marginTop: 9,
+        theme.colors.primarySoft,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        9,
+
+      paddingVertical:
+        4,
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '700',
+
+      marginTop:
+        9,
     },
+
 
     emptyMoments: {
       backgroundColor:
-        '#FFFFFF',
-      borderRadius: 18,
-      borderWidth: 1,
+        theme.colors.surface,
+
+      borderRadius:
+        18,
+
+      borderWidth:
+        1,
+
       borderColor:
-        '#E5E7EB',
-      padding: 35,
-      alignItems: 'center',
-      marginBottom: 32,
+        theme.colors.border,
+
+      padding:
+        35,
+
+      alignItems:
+        'center',
+
+      marginBottom:
+        32,
     },
+
 
     emptyMark: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width:
+        52,
+
+      height:
+        52,
+
+      borderRadius:
+        26,
+
       backgroundColor:
-        '#E7F3EB',
-      color: '#006633',
-      fontSize: 22,
-      fontWeight: '800',
-      textAlign: 'center',
-      lineHeight: 52,
+        theme.colors.primarySoft,
+
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        22,
+
+      fontWeight:
+        '800',
+
+      textAlign:
+        'center',
+
+      lineHeight:
+        52,
     },
+
 
     emptyTitle: {
-      color: '#111827',
-      fontSize: 18,
-      fontWeight: '700',
-      marginTop: 10,
+      color:
+        theme.colors.text,
+
+      fontSize:
+        18,
+
+      fontWeight:
+        '700',
+
+      marginTop:
+        10,
     },
 
+
     emptyText: {
-      color: '#6B7280',
-      fontSize: 13,
-      marginTop: 4,
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        13,
+
+      marginTop:
+        4,
     },
   });
+}
