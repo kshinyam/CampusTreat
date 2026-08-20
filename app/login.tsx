@@ -15,21 +15,27 @@ import {
 
 import { router } from 'expo-router';
 
+import type { User } from '@supabase/supabase-js';
+
 import { supabase } from '../lib/supabase';
 
 export default function LoginScreen() {
   const [mode, setMode] =
     useState<'login' | 'signup'>('login');
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] =
+    useState('');
+
   const [username, setUsername] =
     useState('');
 
   const [password, setPassword] =
     useState('');
 
-  const [confirmPassword, setConfirmPassword] =
-    useState('');
+  const [
+    confirmPassword,
+    setConfirmPassword,
+  ] = useState('');
 
   const [loading, setLoading] =
     useState(false);
@@ -39,6 +45,99 @@ export default function LoginScreen() {
       .trim()
       .toLowerCase()
       .endsWith('@gmu.edu');
+  }
+
+  async function ensureProfiles(
+    user: User,
+    preferredUsername?: string
+  ) {
+    const cleanEmail =
+      user.email?.trim().toLowerCase() ?? '';
+
+    const {
+      data: existingProfile,
+      error: readError,
+    } = await supabase
+      .from('profiles')
+      .select(
+        `
+        id,
+        email,
+        username,
+        university
+        `
+      )
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (readError) {
+      throw readError;
+    }
+
+    const metadataUsername =
+      typeof user.user_metadata?.username ===
+      'string'
+        ? user.user_metadata.username.trim()
+        : '';
+
+    const fallbackUsername =
+      cleanEmail
+        ? cleanEmail.split('@')[0]
+        : 'Patriot';
+
+    const finalUsername =
+      existingProfile?.username?.trim() ||
+      preferredUsername?.trim() ||
+      metadataUsername ||
+      fallbackUsername;
+
+    const finalUniversity =
+      existingProfile?.university ||
+      'George Mason University';
+
+    if (!existingProfile) {
+      const {
+        error: profileCreateError,
+      } = await supabase
+        .from('profiles')
+        .insert({
+          id: user.id,
+          email: cleanEmail,
+          username: finalUsername,
+          university:
+            'George Mason University',
+          current_streak: 0,
+          longest_streak: 0,
+          treats_earned: 0,
+          map_visibility: 'friends',
+        });
+
+      if (profileCreateError) {
+        throw profileCreateError;
+      }
+    }
+
+    const {
+      error: publicProfileError,
+    } = await supabase
+      .from('public_profiles')
+      .upsert(
+        {
+          user_id: user.id,
+          username: finalUsername,
+          university:
+            finalUniversity,
+          updated_at:
+            new Date().toISOString(),
+        },
+        {
+          onConflict: 'user_id',
+        }
+      );
+
+    if (publicProfileError) {
+      throw publicProfileError;
+    }
   }
 
   async function signUp() {
@@ -84,7 +183,10 @@ export default function LoginScreen() {
       return;
     }
 
-    if (password !== confirmPassword) {
+    if (
+      password !==
+      confirmPassword
+    ) {
       Alert.alert(
         'Passwords do not match',
         'Enter the same password in both fields.'
@@ -99,10 +201,18 @@ export default function LoginScreen() {
       const {
         data,
         error,
-      } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-      });
+      } =
+        await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+
+          options: {
+            data: {
+              username:
+                cleanUsername,
+            },
+          },
+        });
 
       if (error) {
         Alert.alert(
@@ -122,28 +232,32 @@ export default function LoginScreen() {
         return;
       }
 
+      /*
+        If Supabase immediately
+        created a session, create
+        the app profiles now.
+      */
+
       if (data.session) {
-        const { error: profileError } =
-          await supabase
-            .from('profiles')
-            .insert({
-              id: data.user.id,
-              email: cleanEmail,
-              username: cleanUsername,
-            });
+        await ensureProfiles(
+          data.user,
+          cleanUsername
+        );
 
-        if (profileError) {
-          Alert.alert(
-            'Profile error',
-            profileError.message
-          );
+        router.replace(
+          '/(tabs)'
+        );
 
-          return;
-        }
-
-        router.replace('/(tabs)');
         return;
       }
+
+      /*
+        With email confirmation,
+        the user is not authenticated
+        yet. Username is stored in
+        Auth metadata and the profiles
+        will be created after sign-in.
+      */
 
       Alert.alert(
         'Check your GMU email',
@@ -151,7 +265,9 @@ export default function LoginScreen() {
       );
 
       setMode('login');
+
       setPassword('');
+
       setConfirmPassword('');
     } catch (error: any) {
       Alert.alert(
@@ -167,7 +283,10 @@ export default function LoginScreen() {
     const cleanEmail =
       email.trim().toLowerCase();
 
-    if (!cleanEmail || !password) {
+    if (
+      !cleanEmail ||
+      !password
+    ) {
       Alert.alert(
         'Missing information',
         'Enter your email and password.'
@@ -192,10 +311,11 @@ export default function LoginScreen() {
         data,
         error,
       } =
-        await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
+        await supabase.auth
+          .signInWithPassword({
+            email: cleanEmail,
+            password,
+          });
 
       if (error) {
         Alert.alert(
@@ -210,48 +330,13 @@ export default function LoginScreen() {
         return;
       }
 
-      const {
-        data: existingProfile,
-        error: profileReadError,
-      } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('id', data.user.id)
-        .maybeSingle();
+      await ensureProfiles(
+        data.user
+      );
 
-      if (profileReadError) {
-        Alert.alert(
-          'Profile error',
-          profileReadError.message
-        );
-
-        return;
-      }
-
-      if (!existingProfile) {
-        const { error: profileCreateError } =
-          await supabase
-            .from('profiles')
-            .insert({
-              id: data.user.id,
-              email:
-                data.user.email ??
-                cleanEmail,
-              username:
-                cleanEmail.split('@')[0],
-            });
-
-        if (profileCreateError) {
-          Alert.alert(
-            'Profile error',
-            profileCreateError.message
-          );
-
-          return;
-        }
-      }
-
-      router.replace('/(tabs)');
+      router.replace(
+        '/(tabs)'
+      );
     } catch (error: any) {
       Alert.alert(
         'Unexpected error',
@@ -272,10 +357,16 @@ export default function LoginScreen() {
       }
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={
+          styles.content
+        }
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.logoCircle}>
+        <View
+          style={
+            styles.logoCircle
+          }
+        >
           <Text style={styles.logo}>
             🎯
           </Text>
@@ -285,15 +376,23 @@ export default function LoginScreen() {
           Campus TREAT
         </Text>
 
-        <Text style={styles.subtitle}>
-          Turn your goals into progress,
-          streaks, and rewards.
+        <Text
+          style={styles.subtitle}
+        >
+          Turn your goals into
+          progress, streaks, and
+          rewards.
         </Text>
 
-        <View style={styles.toggleContainer}>
+        <View
+          style={
+            styles.toggleContainer
+          }
+        >
           <TouchableOpacity
             style={[
               styles.toggleButton,
+
               mode === 'login' &&
                 styles.toggleButtonActive,
             ]}
@@ -304,6 +403,7 @@ export default function LoginScreen() {
             <Text
               style={[
                 styles.toggleText,
+
                 mode === 'login' &&
                   styles.toggleTextActive,
               ]}
@@ -315,6 +415,7 @@ export default function LoginScreen() {
           <TouchableOpacity
             style={[
               styles.toggleButton,
+
               mode === 'signup' &&
                 styles.toggleButtonActive,
             ]}
@@ -325,6 +426,7 @@ export default function LoginScreen() {
             <Text
               style={[
                 styles.toggleText,
+
                 mode === 'signup' &&
                   styles.toggleTextActive,
               ]}
@@ -336,7 +438,9 @@ export default function LoginScreen() {
 
         {mode === 'signup' && (
           <>
-            <Text style={styles.label}>
+            <Text
+              style={styles.label}
+            >
               Username
             </Text>
 
@@ -345,13 +449,18 @@ export default function LoginScreen() {
               placeholder="Patriot123"
               placeholderTextColor="#9CA3AF"
               autoCapitalize="none"
+              autoCorrect={false}
               value={username}
-              onChangeText={setUsername}
+              onChangeText={
+                setUsername
+              }
             />
           </>
         )}
 
-        <Text style={styles.label}>
+        <Text
+          style={styles.label}
+        >
           GMU Email
         </Text>
 
@@ -366,7 +475,9 @@ export default function LoginScreen() {
           onChangeText={setEmail}
         />
 
-        <Text style={styles.label}>
+        <Text
+          style={styles.label}
+        >
           Password
         </Text>
 
@@ -376,12 +487,16 @@ export default function LoginScreen() {
           placeholderTextColor="#9CA3AF"
           secureTextEntry
           value={password}
-          onChangeText={setPassword}
+          onChangeText={
+            setPassword
+          }
         />
 
         {mode === 'signup' && (
           <>
-            <Text style={styles.label}>
+            <Text
+              style={styles.label}
+            >
               Confirm Password
             </Text>
 
@@ -390,7 +505,9 @@ export default function LoginScreen() {
               placeholder="Confirm password"
               placeholderTextColor="#9CA3AF"
               secureTextEntry
-              value={confirmPassword}
+              value={
+                confirmPassword
+              }
               onChangeText={
                 setConfirmPassword
               }
@@ -401,6 +518,7 @@ export default function LoginScreen() {
         <TouchableOpacity
           style={[
             styles.primaryButton,
+
             loading &&
               styles.disabledButton,
           ]}
@@ -428,14 +546,24 @@ export default function LoginScreen() {
           )}
         </TouchableOpacity>
 
-        <Text style={styles.schoolNotice}>
+        <Text
+          style={
+            styles.schoolNotice
+          }
+        >
           🎓 Currently available to
-          George Mason University students.
+          George Mason University
+          students.
         </Text>
 
-        <Text style={styles.securityNotice}>
-          An @gmu.edu email is required.
-          Your exact location will never be
+        <Text
+          style={
+            styles.securityNotice
+          }
+        >
+          An @gmu.edu email is
+          required. Your exact
+          location will never be
           shown publicly.
         </Text>
       </ScrollView>
@@ -443,123 +571,132 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-  },
+const styles =
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor:
+        '#F7F8FA',
+    },
 
-  content: {
-    flexGrow: 1,
-    padding: 24,
-    paddingTop: 90,
-    paddingBottom: 50,
-  },
+    content: {
+      flexGrow: 1,
+      padding: 24,
+      paddingTop: 90,
+      paddingBottom: 50,
+    },
 
-  logoCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#E7F3EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
+    logoCircle: {
+      width: 70,
+      height: 70,
+      borderRadius: 35,
+      backgroundColor:
+        '#E7F3EB',
+      alignItems: 'center',
+      justifyContent:
+        'center',
+      marginBottom: 18,
+    },
 
-  logo: {
-    fontSize: 36,
-  },
+    logo: {
+      fontSize: 36,
+    },
 
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
-  },
+    title: {
+      fontSize: 32,
+      fontWeight: '700',
+      color: '#111827',
+    },
 
-  subtitle: {
-    color: '#6B7280',
-    fontSize: 16,
-    lineHeight: 23,
-    marginTop: 7,
-    marginBottom: 28,
-  },
+    subtitle: {
+      color: '#6B7280',
+      fontSize: 16,
+      lineHeight: 23,
+      marginTop: 7,
+      marginBottom: 28,
+    },
 
-  toggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#E5E7EB',
-    padding: 4,
-    borderRadius: 14,
-    marginBottom: 26,
-  },
+    toggleContainer: {
+      flexDirection: 'row',
+      backgroundColor:
+        '#E5E7EB',
+      padding: 4,
+      borderRadius: 14,
+      marginBottom: 26,
+    },
 
-  toggleButton: {
-    flex: 1,
-    paddingVertical: 11,
-    alignItems: 'center',
-    borderRadius: 11,
-  },
+    toggleButton: {
+      flex: 1,
+      paddingVertical: 11,
+      alignItems: 'center',
+      borderRadius: 11,
+    },
 
-  toggleButtonActive: {
-    backgroundColor: '#FFFFFF',
-  },
+    toggleButtonActive: {
+      backgroundColor:
+        '#FFFFFF',
+    },
 
-  toggleText: {
-    color: '#6B7280',
-    fontWeight: '600',
-  },
+    toggleText: {
+      color: '#6B7280',
+      fontWeight: '600',
+    },
 
-  toggleTextActive: {
-    color: '#006633',
-  },
+    toggleTextActive: {
+      color: '#006633',
+    },
 
-  label: {
-    color: '#374151',
-    fontWeight: '600',
-    marginBottom: 7,
-  },
+    label: {
+      color: '#374151',
+      fontWeight: '600',
+      marginBottom: 7,
+    },
 
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: '#111827',
-    fontSize: 16,
-    marginBottom: 18,
-  },
+    input: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#E5E7EB',
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      color: '#111827',
+      fontSize: 16,
+      marginBottom: 18,
+    },
 
-  primaryButton: {
-    backgroundColor: '#006633',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginTop: 6,
-  },
+    primaryButton: {
+      backgroundColor:
+        '#006633',
+      paddingVertical: 16,
+      borderRadius: 14,
+      alignItems: 'center',
+      marginTop: 6,
+    },
 
-  disabledButton: {
-    opacity: 0.6,
-  },
+    disabledButton: {
+      opacity: 0.6,
+    },
 
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
+    primaryButtonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '700',
+    },
 
-  schoolNotice: {
-    textAlign: 'center',
-    marginTop: 26,
-    color: '#006633',
-    fontWeight: '600',
-  },
+    schoolNotice: {
+      textAlign: 'center',
+      marginTop: 26,
+      color: '#006633',
+      fontWeight: '600',
+    },
 
-  securityNotice: {
-    textAlign: 'center',
-    marginTop: 10,
-    color: '#6B7280',
-    fontSize: 13,
-    lineHeight: 18,
-  },
-});
+    securityNotice: {
+      textAlign: 'center',
+      marginTop: 10,
+      color: '#6B7280',
+      fontSize: 13,
+      lineHeight: 18,
+    },
+  });
