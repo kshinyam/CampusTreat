@@ -14,6 +14,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -77,6 +78,15 @@ type ActivityRow = {
 };
 
 
+type ActiveCheckinPerson = {
+  location_id: string;
+
+  user_id: string;
+
+  username: string;
+};
+
+
 type TreatMoment = {
   id: string;
 
@@ -100,6 +110,30 @@ type TreatMoment = {
 };
 
 
+type TreatReaction = {
+  moment_id: string;
+
+  user_id: string;
+
+  reaction: string;
+};
+
+
+type Encouragement = {
+  id: string;
+
+  moment_id: string;
+
+  sender_id: string;
+
+  sender_username: string;
+
+  message: string;
+
+  created_at: string;
+};
+
+
 const GMU_CENTER = {
   latitude:
     38.8304,
@@ -107,6 +141,94 @@ const GMU_CENTER = {
   longitude:
     -77.307,
 };
+
+
+const CELEBRATION_EMOJI =
+  String.fromCodePoint(
+    0x1f389
+  );
+
+
+const LOCATION_EMOJI =
+  String.fromCodePoint(
+    0x1f4cd
+  );
+
+
+const GREEN_HEART_EMOJI =
+  String.fromCodePoint(
+    0x1f49a
+  );
+
+
+const MESSAGE_EMOJI =
+  String.fromCodePoint(
+    0x1f4ac
+  );
+
+
+const REACTIONS = [
+  String.fromCodePoint(
+    0x1f44f
+  ),
+
+  String.fromCodePoint(
+    0x1f525
+  ),
+
+  String.fromCodePoint(
+    0x1f4aa
+  ),
+
+  String.fromCodePoint(
+    0x1f3af
+  ),
+
+  CELEBRATION_EMOJI,
+] as const;
+
+
+const REACTION_OPTIONS = [
+  {
+    reaction:
+      REACTIONS[0],
+
+    label:
+      'Clap',
+  },
+
+  {
+    reaction:
+      REACTIONS[1],
+
+    label:
+      'Fire',
+  },
+
+  {
+    reaction:
+      REACTIONS[2],
+
+    label:
+      'Strong',
+  },
+
+  {
+    reaction:
+      REACTIONS[3],
+
+    label:
+      'Focus',
+  },
+
+  {
+    reaction:
+      REACTIONS[4],
+
+    label:
+      'Celebrate',
+  },
+] as const;
 
 
 export default function CampusMapWebScreen() {
@@ -152,12 +274,60 @@ export default function CampusMapWebScreen() {
 
 
   const [
+    activeCheckins,
+    setActiveCheckins,
+  ] =
+    useState<
+      ActiveCheckinPerson[]
+    >([]);
+
+
+  const [
     moments,
     setMoments,
   ] =
     useState<
       TreatMoment[]
     >([]);
+
+
+  const [
+    reactions,
+    setReactions,
+  ] =
+    useState<
+      TreatReaction[]
+    >([]);
+
+
+  const [
+    encouragements,
+    setEncouragements,
+  ] =
+    useState<
+      Encouragement[]
+    >([]);
+
+
+  const [
+    friendIds,
+    setFriendIds,
+  ] =
+    useState<
+      string[]
+    >([]);
+
+
+  const [
+    encouragementDrafts,
+    setEncouragementDrafts,
+  ] =
+    useState<
+      Record<
+        string,
+        string
+      >
+    >({});
 
 
   const [
@@ -211,6 +381,40 @@ export default function CampusMapWebScreen() {
 
 
   const [
+    reactingKey,
+    setReactingKey,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
+  const [
+    deletingMomentId,
+    setDeletingMomentId,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
+  const [
+    sendingEncouragement,
+    setSendingEncouragement,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
+  const [
+    unreadCount,
+    setUnreadCount,
+  ] =
+    useState(0);
+
+
+  const [
     mapReady,
     setMapReady,
   ] =
@@ -241,11 +445,234 @@ export default function CampusMapWebScreen() {
     >(null);
 
 
+  const realtimeRefreshTimer =
+    useRef<
+      ReturnType<
+        typeof setTimeout
+      > | null
+    >(null);
+
+
   useFocusEffect(
     useCallback(() => {
+      let active =
+        true;
+
+
+      let campusChannel:
+        ReturnType<
+          typeof supabase.channel
+        > | null =
+        null;
+
+
+      let notificationChannel:
+        ReturnType<
+          typeof supabase.channel
+        > | null =
+        null;
+
+
       loadMapData();
+
+
+      async function connectRealtime() {
+        try {
+          const {
+            data: {
+              user,
+            },
+
+            error:
+              userError,
+          } =
+            await supabase
+              .auth
+              .getUser();
+
+
+          if (
+            userError ||
+            !user ||
+            !active
+          ) {
+            return;
+          }
+
+
+          await supabase
+            .realtime
+            .setAuth();
+
+
+          if (
+            !active
+          ) {
+            return;
+          }
+
+
+          campusChannel =
+            supabase
+              .channel(
+                'campus:GMU_FAIRFAX',
+
+                {
+                  config: {
+                    private:
+                      true,
+                  },
+                }
+              )
+              .on(
+                'broadcast',
+
+                {
+                  event:
+                    'refresh',
+                },
+
+                () => {
+                  scheduleRealtimeRefresh();
+                }
+              )
+              .subscribe(
+                (
+                  status,
+                  error
+                ) => {
+                  if (
+                    status ===
+                      'CHANNEL_ERROR' ||
+                    status ===
+                      'TIMED_OUT'
+                  ) {
+                    console.warn(
+                      'Campus Realtime:',
+                      status,
+                      error
+                    );
+                  }
+                }
+              );
+
+
+          notificationChannel =
+            supabase
+              .channel(
+                `user:${user.id}:notifications`,
+
+                {
+                  config: {
+                    private:
+                      true,
+                  },
+                }
+              )
+              .on(
+                'broadcast',
+
+                {
+                  event:
+                    'refresh',
+                },
+
+                () => {
+                  scheduleRealtimeRefresh();
+                }
+              )
+              .subscribe(
+                (
+                  status,
+                  error
+                ) => {
+                  if (
+                    status ===
+                      'CHANNEL_ERROR' ||
+                    status ===
+                      'TIMED_OUT'
+                  ) {
+                    console.warn(
+                      'Notification Realtime:',
+                      status,
+                      error
+                    );
+                  }
+                }
+              );
+        } catch (
+          error
+        ) {
+          console.warn(
+            'Could not connect Realtime:',
+            error
+          );
+        }
+      }
+
+
+      void connectRealtime();
+
+
+      return () => {
+        active =
+          false;
+
+
+        if (
+          realtimeRefreshTimer.current
+        ) {
+          clearTimeout(
+            realtimeRefreshTimer.current
+          );
+
+          realtimeRefreshTimer.current =
+            null;
+        }
+
+
+        if (
+          campusChannel
+        ) {
+          void supabase
+            .removeChannel(
+              campusChannel
+            );
+        }
+
+
+        if (
+          notificationChannel
+        ) {
+          void supabase
+            .removeChannel(
+              notificationChannel
+            );
+        }
+      };
     }, [])
   );
+
+
+  function scheduleRealtimeRefresh() {
+    if (
+      realtimeRefreshTimer.current
+    ) {
+      clearTimeout(
+        realtimeRefreshTimer.current
+      );
+    }
+
+
+    realtimeRefreshTimer.current =
+      setTimeout(
+        () => {
+          void loadMapData();
+        },
+
+        350
+      );
+  }
 
 
   useEffect(() => {
@@ -611,6 +1038,89 @@ export default function CampusMapWebScreen() {
 
 
       const {
+        count:
+          unreadNotificationCount,
+
+        error:
+          notificationError,
+      } =
+        await supabase
+          .from(
+            'notifications'
+          )
+          .select(
+            'id',
+
+            {
+              count:
+                'exact',
+
+              head:
+                true,
+            }
+          )
+          .eq(
+            'is_read',
+            false
+          );
+
+
+      if (
+        notificationError
+      ) {
+        throw notificationError;
+      }
+
+
+      const {
+        data:
+          friendshipData,
+
+        error:
+          friendshipError,
+      } =
+        await supabase
+          .from(
+            'friendships'
+          )
+          .select(
+            `
+            requester_id,
+            addressee_id
+            `
+          )
+          .eq(
+            'status',
+            'accepted'
+          );
+
+
+      if (
+        friendshipError
+      ) {
+        throw friendshipError;
+      }
+
+
+      const acceptedFriendIds =
+        (
+          friendshipData ??
+          []
+        ).map(
+          (
+            friendship
+          ) =>
+            friendship
+              .requester_id ===
+            user.id
+              ? friendship
+                  .addressee_id
+              : friendship
+                  .requester_id
+        );
+
+
+      const {
         data:
           locationData,
 
@@ -714,6 +1224,28 @@ export default function CampusMapWebScreen() {
 
       const {
         data:
+          activeCheckinData,
+
+        error:
+          activeCheckinError,
+      } =
+        await (
+          supabase.rpc as
+            any
+        )(
+          'get_campus_checkin_people'
+        );
+
+
+      if (
+        activeCheckinError
+      ) {
+        throw activeCheckinError;
+      }
+
+
+      const {
+        data:
           myCheckin,
 
         error:
@@ -792,7 +1324,7 @@ export default function CampusMapWebScreen() {
             }
           )
           .limit(
-            6
+            10
           );
 
 
@@ -808,16 +1340,140 @@ export default function CampusMapWebScreen() {
         [];
 
 
-      const userIds =
+      const momentIds =
+        momentRows.map(
+          (
+            moment
+          ) =>
+            moment.id
+        );
+
+
+      let reactionData:
+        TreatReaction[] =
+        [];
+
+
+      if (
+        momentIds.length >
+        0
+      ) {
+        const {
+          data,
+          error,
+        } =
+          await supabase
+            .from(
+              'treat_moment_reactions'
+            )
+            .select(
+              `
+              moment_id,
+              user_id,
+              reaction
+              `
+            )
+            .in(
+              'moment_id',
+              momentIds
+            );
+
+
+        if (
+          error
+        ) {
+          throw error;
+        }
+
+
+        reactionData =
+          (
+            data ??
+            []
+          ) as TreatReaction[];
+      }
+
+
+      let encouragementData:
+        {
+          id: string;
+
+          moment_id: string;
+
+          sender_id: string;
+
+          message: string;
+
+          created_at: string;
+        }[] =
+        [];
+
+
+      if (
+        momentIds.length >
+        0
+      ) {
+        const {
+          data,
+          error,
+        } =
+          await supabase
+            .from(
+              'moment_encouragements'
+            )
+            .select(
+              `
+              id,
+              moment_id,
+              sender_id,
+              message,
+              created_at
+              `
+            )
+            .in(
+              'moment_id',
+              momentIds
+            )
+            .order(
+              'created_at',
+
+              {
+                ascending:
+                  false,
+              }
+            );
+
+
+        if (
+          error
+        ) {
+          throw error;
+        }
+
+
+        encouragementData =
+          data ??
+          [];
+      }
+
+
+      const socialUserIds =
         Array.from(
-          new Set(
-            momentRows.map(
+          new Set([
+            ...momentRows.map(
               (
                 moment
               ) =>
                 moment.user_id
-            )
-          )
+            ),
+
+            ...encouragementData.map(
+              (
+                encouragement
+              ) =>
+                encouragement.sender_id
+            ),
+          ])
         );
 
 
@@ -829,7 +1485,7 @@ export default function CampusMapWebScreen() {
 
 
       if (
-        userIds.length >
+        socialUserIds.length >
         0
       ) {
         const {
@@ -851,8 +1507,7 @@ export default function CampusMapWebScreen() {
             )
             .in(
               'user_id',
-
-              userIds
+              socialUserIds
             );
 
 
@@ -878,6 +1533,23 @@ export default function CampusMapWebScreen() {
           }
         );
       }
+
+
+      const formattedEncouragements:
+        Encouragement[] =
+        encouragementData.map(
+          (
+            encouragement
+          ) => ({
+            ...encouragement,
+
+            sender_username:
+              usernameMap[
+                encouragement.sender_id
+              ] ??
+              'Patriot',
+          })
+        );
 
 
       const formattedMoments =
@@ -945,6 +1617,14 @@ export default function CampusMapWebScreen() {
       );
 
 
+      setActiveCheckins(
+        (
+          activeCheckinData ??
+          []
+        ) as ActiveCheckinPerson[]
+      );
+
+
       setMyLocationId(
         myCheckin
           ?.location_id ??
@@ -954,6 +1634,27 @@ export default function CampusMapWebScreen() {
 
       setMoments(
         formattedMoments
+      );
+
+
+      setReactions(
+        reactionData
+      );
+
+
+      setEncouragements(
+        formattedEncouragements
+      );
+
+
+      setFriendIds(
+        acceptedFriendIds
+      );
+
+
+      setUnreadCount(
+        unreadNotificationCount ??
+        0
       );
 
 
@@ -1013,6 +1714,554 @@ export default function CampusMapWebScreen() {
 
 
     await loadMapData();
+  }
+
+
+  function getReactionCount(
+    momentId:
+      string,
+
+    reaction:
+      string
+  ) {
+    return reactions
+      .filter(
+        (
+          item
+        ) =>
+          item.moment_id ===
+            momentId &&
+          item.reaction ===
+            reaction
+      )
+      .length;
+  }
+
+
+  function getMyReaction(
+    momentId:
+      string
+  ) {
+    return reactions
+      .find(
+        (
+          reaction
+        ) =>
+          reaction.moment_id ===
+            momentId &&
+          reaction.user_id ===
+            currentUserId
+      )
+      ?.reaction;
+  }
+
+
+  function getMyEncouragement(
+    momentId:
+      string
+  ) {
+    return encouragements
+      .find(
+        (
+          encouragement
+        ) =>
+          encouragement.moment_id ===
+            momentId &&
+          encouragement.sender_id ===
+            currentUserId
+      );
+  }
+
+
+  function getReceivedEncouragements(
+    momentId:
+      string
+  ) {
+    return encouragements
+      .filter(
+        (
+          encouragement
+        ) =>
+          encouragement.moment_id ===
+          momentId
+      );
+  }
+
+
+  async function reactToMoment(
+    momentId:
+      string,
+
+    reaction:
+      string
+  ) {
+    if (
+      !currentUserId
+    ) {
+      return;
+    }
+
+
+    const key =
+      `${momentId}-${reaction}`;
+
+
+    try {
+      setReactingKey(
+        key
+      );
+
+
+      const existing =
+        reactions.find(
+          (
+            item
+          ) =>
+            item.moment_id ===
+              momentId &&
+            item.user_id ===
+              currentUserId
+        );
+
+
+      if (
+        existing
+          ?.reaction ===
+        reaction
+      ) {
+        const {
+          error,
+        } =
+          await supabase
+            .from(
+              'treat_moment_reactions'
+            )
+            .delete()
+            .eq(
+              'moment_id',
+              momentId
+            )
+            .eq(
+              'user_id',
+              currentUserId
+            );
+
+
+        if (
+          error
+        ) {
+          throw error;
+        }
+
+
+        setReactions(
+          (
+            current
+          ) =>
+            current.filter(
+              (
+                item
+              ) =>
+                !(
+                  item.moment_id ===
+                    momentId &&
+                  item.user_id ===
+                    currentUserId
+                )
+            )
+        );
+
+
+        return;
+      }
+
+
+      const {
+        error,
+      } =
+        await supabase
+          .from(
+            'treat_moment_reactions'
+          )
+          .upsert(
+            {
+              moment_id:
+                momentId,
+
+              user_id:
+                currentUserId,
+
+              reaction,
+
+              updated_at:
+                new Date()
+                  .toISOString(),
+            },
+
+            {
+              onConflict:
+                'moment_id,user_id',
+            }
+          );
+
+
+      if (
+        error
+      ) {
+        throw error;
+      }
+
+
+      setReactions(
+        (
+          current
+        ) => {
+          const filtered =
+            current.filter(
+              (
+                item
+              ) =>
+                !(
+                  item.moment_id ===
+                    momentId &&
+                  item.user_id ===
+                    currentUserId
+                )
+            );
+
+
+          return [
+            ...filtered,
+
+            {
+              moment_id:
+                momentId,
+
+              user_id:
+                currentUserId,
+
+              reaction,
+            },
+          ];
+        }
+      );
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not react',
+
+        error.message
+      );
+    } finally {
+      setReactingKey(
+        null
+      );
+    }
+  }
+
+
+  async function sendEncouragement(
+    moment:
+      TreatMoment
+  ) {
+    if (
+      !currentUserId
+    ) {
+      return;
+    }
+
+
+    const message =
+      (
+        encouragementDrafts[
+          moment.id
+        ] ??
+        ''
+      ).trim();
+
+
+    if (
+      !message
+    ) {
+      Alert.alert(
+        'Message required',
+
+        'Write a short encouraging message first.'
+      );
+
+      return;
+    }
+
+
+    if (
+      message.length >
+      120
+    ) {
+      Alert.alert(
+        'Message too long',
+
+        'Encouragements can be up to 120 characters.'
+      );
+
+      return;
+    }
+
+
+    try {
+      setSendingEncouragement(
+        moment.id
+      );
+
+
+      const {
+        error,
+      } =
+        await supabase
+          .from(
+            'moment_encouragements'
+          )
+          .insert({
+            moment_id:
+              moment.id,
+
+            sender_id:
+              currentUserId,
+
+            message,
+          });
+
+
+      if (
+        error
+      ) {
+        if (
+          error.code ===
+          '23505'
+        ) {
+          Alert.alert(
+            'Already encouraged',
+
+            'You already sent a custom encouragement for this TREAT Moment.'
+          );
+
+          return;
+        }
+
+
+        throw error;
+      }
+
+
+      setEncouragementDrafts(
+        (
+          current
+        ) => ({
+          ...current,
+
+          [moment.id]:
+            '',
+        })
+      );
+
+
+      await loadMapData();
+
+
+      Alert.alert(
+        'Encouragement sent',
+
+        `Your message was sent to @${moment.username}.`
+      );
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not send encouragement',
+
+        error.message
+      );
+    } finally {
+      setSendingEncouragement(
+        null
+      );
+    }
+  }
+
+
+  async function performDeleteMoment(
+    moment:
+      TreatMoment
+  ) {
+    if (
+      !currentUserId ||
+      moment.user_id !==
+        currentUserId
+    ) {
+      return;
+    }
+
+
+    try {
+      setDeletingMomentId(
+        moment.id
+      );
+
+
+      const {
+        data:
+          deletedRows,
+
+        error:
+          deleteError,
+      } =
+        await supabase
+          .from(
+            'treat_moments'
+          )
+          .delete()
+          .eq(
+            'id',
+            moment.id
+          )
+          .eq(
+            'user_id',
+            currentUserId
+          )
+          .select(
+            'id'
+          );
+
+
+      if (
+        deleteError
+      ) {
+        throw deleteError;
+      }
+
+
+      if (
+        !deletedRows ||
+        deletedRows.length ===
+          0
+      ) {
+        throw new Error(
+          'The post was not deleted. Check the owner DELETE policy for treat_moments in Supabase.'
+        );
+      }
+
+
+      setMoments(
+        (
+          current
+        ) =>
+          current.filter(
+            (
+              currentMoment
+            ) =>
+              currentMoment.id !==
+              moment.id
+          )
+      );
+
+
+      setReactions(
+        (
+          current
+        ) =>
+          current.filter(
+            (
+              reaction
+            ) =>
+              reaction.moment_id !==
+              moment.id
+          )
+      );
+
+
+      setEncouragements(
+        (
+          current
+        ) =>
+          current.filter(
+            (
+              encouragement
+            ) =>
+              encouragement.moment_id !==
+              moment.id
+          )
+      );
+
+
+      if (
+        moment.image_path
+      ) {
+        const {
+          error:
+            storageError,
+        } =
+          await supabase
+            .storage
+            .from(
+              'treat-moments'
+            )
+            .remove([
+              moment.image_path,
+            ]);
+
+
+        if (
+          storageError
+        ) {
+          console.warn(
+            'The TREAT Moment was deleted, but the image could not be removed:',
+            storageError.message
+          );
+        }
+      }
+    } catch (
+      error: any
+    ) {
+      window.alert(
+        `Could not delete TREAT Moment\n\n${error.message}`
+      );
+    } finally {
+      setDeletingMomentId(
+        null
+      );
+    }
+  }
+
+
+  function deleteMoment(
+    moment:
+      TreatMoment
+  ) {
+    if (
+      !currentUserId ||
+      moment.user_id !==
+        currentUserId
+    ) {
+      return;
+    }
+
+
+    const confirmed =
+      window.confirm(
+        'Delete this TREAT Moment? This cannot be undone.'
+      );
+
+
+    if (
+      !confirmed
+    ) {
+      return;
+    }
+
+
+    void performDeleteMoment(
+      moment
+    );
   }
 
 
@@ -1189,6 +2438,21 @@ export default function CampusMapWebScreen() {
           locationId
       )
       .length;
+  }
+
+
+  function getPeopleAtLocation(
+    locationId:
+      string
+  ) {
+    return activeCheckins
+      .filter(
+        (
+          checkin
+        ) =>
+          checkin.location_id ===
+          locationId
+      );
   }
 
 
@@ -1379,6 +2643,14 @@ export default function CampusMapWebScreen() {
       : 0;
 
 
+  const selectedPeople =
+    selectedLocation
+      ? getPeopleAtLocation(
+          selectedLocation.id
+        )
+      : [];
+
+
   const selectedIsMine =
     selectedLocation
       ? myLocationId ===
@@ -1442,29 +2714,75 @@ export default function CampusMapWebScreen() {
 
         <View
           style={
-            styles.activeSummary
+            styles.heroSide
           }
         >
-          <Text
+          <View
             style={
-              styles.activeNumber
+              styles.activeSummary
             }
           >
-            {
-              totalActive
-            }
-          </Text>
+            <Text
+              style={
+                styles.activeNumber
+              }
+            >
+              {
+                totalActive
+              }
+            </Text>
 
-          <Text
+            <Text
+              style={
+                styles.activeLabel
+              }
+            >
+              {totalActive ===
+              1
+                ? 'student active'
+                : 'students active'}
+            </Text>
+          </View>
+
+
+          <TouchableOpacity
             style={
-              styles.activeLabel
+              styles.notificationButton
+            }
+            onPress={() =>
+              router.push(
+                '/notifications'
+              )
             }
           >
-            {totalActive ===
-            1
-              ? 'student active'
-              : 'students active'}
-          </Text>
+            <Text
+              style={
+                styles.notificationButtonText
+              }
+            >
+              Notifications
+            </Text>
+
+            {unreadCount >
+              0 && (
+              <View
+                style={
+                  styles.notificationBadge
+                }
+              >
+                <Text
+                  style={
+                    styles.notificationBadgeText
+                  }
+                >
+                  {unreadCount >
+                  99
+                    ? '99+'
+                    : unreadCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -1499,7 +2817,7 @@ export default function CampusMapWebScreen() {
               styles.privacyTitle
             }
           >
-            Privacy-first campus activity
+            Building-level campus check-ins
           </Text>
 
           <Text
@@ -1507,10 +2825,9 @@ export default function CampusMapWebScreen() {
               styles.privacyText
             }
           >
-            Campus TREAT shows
-            building-level aggregate
-            activity rather than exact
-            student GPS locations.
+            Check-ins show public usernames
+            at a campus building. Exact GPS
+            locations are never shared.
           </Text>
         </View>
       </View>
@@ -1771,6 +3088,65 @@ export default function CampusMapWebScreen() {
           </View>
 
 
+          <View
+            style={
+              styles.peopleCard
+            }
+          >
+            <Text
+              style={
+                styles.peopleTitle
+              }
+            >
+              Checked in now
+            </Text>
+
+            {selectedPeople.length ===
+            0 ? (
+              <Text
+                style={
+                  styles.peopleEmpty
+                }
+              >
+                No one is checked in here right now.
+              </Text>
+            ) : (
+              <View
+                style={
+                  styles.peoplePills
+                }
+              >
+                {selectedPeople.map(
+                  (
+                    checkin
+                  ) => (
+                    <View
+                      key={
+                        checkin.user_id
+                      }
+                      style={
+                        styles.personPill
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.personPillText
+                        }
+                      >
+                        @{checkin.username}
+                        {checkin.user_id ===
+                        currentUserId
+                          ? ' (you)'
+                          : ''}
+                      </Text>
+                    </View>
+                  )
+                )}
+              </View>
+            )}
+          </View>
+
+
           {selectedIsMine ? (
             <View
               style={
@@ -1903,6 +3279,12 @@ export default function CampusMapWebScreen() {
 
             const treatCount =
               getMomentCount(
+                location.id
+              );
+
+
+            const peopleHere =
+              getPeopleAtLocation(
                 location.id
               );
 
@@ -2057,6 +3439,65 @@ export default function CampusMapWebScreen() {
                 </View>
 
 
+                <View
+                  style={
+                    styles.locationPeople
+                  }
+                >
+                  <Text
+                    style={
+                      styles.locationPeopleTitle
+                    }
+                  >
+                    Who is here
+                  </Text>
+
+                  {peopleHere.length ===
+                  0 ? (
+                    <Text
+                      style={
+                        styles.locationPeopleEmpty
+                      }
+                    >
+                      No one checked in
+                    </Text>
+                  ) : (
+                    <View
+                      style={
+                        styles.peoplePills
+                      }
+                    >
+                      {peopleHere.map(
+                        (
+                          checkin
+                        ) => (
+                          <View
+                            key={
+                              checkin.user_id
+                            }
+                            style={
+                              styles.personPill
+                            }
+                          >
+                            <Text
+                              style={
+                                styles.personPillText
+                              }
+                            >
+                              @{checkin.username}
+                              {checkin.user_id ===
+                              currentUserId
+                                ? ' (you)'
+                                : ''}
+                            </Text>
+                          </View>
+                        )
+                      )}
+                    </View>
+                  )}
+                </View>
+
+
                 <TouchableOpacity
                   style={
                     styles.viewMapButton
@@ -2122,7 +3563,10 @@ export default function CampusMapWebScreen() {
               styles.shareButtonText
             }
           >
-            + Share TREAT
+            {
+              CELEBRATION_EMOJI
+            }{' '}
+            Share TREAT
           </Text>
         </TouchableOpacity>
       </View>
@@ -2140,7 +3584,9 @@ export default function CampusMapWebScreen() {
               styles.emptyMark
             }
           >
-            T
+            {
+              CELEBRATION_EMOJI
+            }
           </Text>
 
           <Text
@@ -2169,106 +3615,539 @@ export default function CampusMapWebScreen() {
           {moments.map(
             (
               moment
-            ) => (
-              <View
-                key={
+            ) => {
+              const myReaction =
+                getMyReaction(
                   moment.id
-                }
-                style={
-                  styles.momentCard
-                }
-              >
-                {moment.signed_url ? (
-                  <Image
-                    source={{
-                      uri:
-                        moment.signed_url,
-                    }}
-                    style={
-                      styles.momentImage
-                    }
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View
-                    style={
-                      styles.noImage
-                    }
-                  >
-                    <Text
-                      style={
-                        styles.noImageText
-                      }
-                    >
-                      TREAT
-                    </Text>
-                  </View>
-                )}
+                );
 
 
+              const isMyMoment =
+                moment.user_id ===
+                currentUserId;
+
+
+              const isFriendMoment =
+                friendIds.includes(
+                  moment.user_id
+                );
+
+
+              const myEncouragement =
+                getMyEncouragement(
+                  moment.id
+                );
+
+
+              const receivedEncouragements =
+                getReceivedEncouragements(
+                  moment.id
+                );
+
+
+              const draft =
+                encouragementDrafts[
+                  moment.id
+                ] ??
+                '';
+
+
+              return (
                 <View
+                  key={
+                    moment.id
+                  }
                   style={
-                    styles.momentBody
+                    styles.momentCard
                   }
                 >
-                  <Text
-                    style={
-                      styles.momentUsername
-                    }
-                  >
-                    @
-                    {
-                      moment.username
-                    }
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.momentLocation
-                    }
-                  >
-                    {
-                      getLocationName(
-                        moment.location_id
-                      )
-                    }
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.momentCaption
-                    }
-                  >
-                    {moment.caption ||
-                      'TREAT earned!'}
-                  </Text>
-
-                  <Text
-                    style={
-                      styles.momentDate
-                    }
-                  >
-                    {
-                      formatMomentDate(
-                        moment.created_at
-                      )
-                    }
-                  </Text>
-
-
-                  {moment.user_id ===
-                    currentUserId && (
-                    <Text
+                  {moment.signed_url ? (
+                    <Image
+                      source={{
+                        uri:
+                          moment.signed_url,
+                      }}
                       style={
-                        styles.yourMoment
+                        styles.momentImage
+                      }
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={
+                        styles.noImage
                       }
                     >
-                      Your TREAT
-                    </Text>
+                      <Text
+                        style={
+                          styles.noImageText
+                        }
+                      >
+                        TREAT
+                      </Text>
+                    </View>
                   )}
+
+
+                  <View
+                    style={
+                      styles.momentBody
+                    }
+                  >
+                    <Text
+                      style={
+                        styles.momentUsername
+                      }
+                    >
+                      @
+                      {
+                        moment.username
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.momentLocation
+                      }
+                    >
+                      {
+                        LOCATION_EMOJI
+                      }{' '}
+                      {
+                        getLocationName(
+                          moment.location_id
+                        )
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.momentCaption
+                      }
+                    >
+                      {moment.caption ||
+                        `TREAT earned! ${CELEBRATION_EMOJI}`}
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.momentDate
+                      }
+                    >
+                      {
+                        formatMomentDate(
+                          moment.created_at
+                        )
+                      }
+                    </Text>
+
+
+                    <View
+                      style={
+                        styles.reactionSection
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.reactionTitle
+                        }
+                      >
+                        React
+                      </Text>
+
+                      <Text
+                        style={
+                          styles.reactionHint
+                        }
+                      >
+                        Choose one positive
+                        reaction.
+                      </Text>
+
+                      <View
+                        style={
+                          styles.reactionRow
+                        }
+                      >
+                        {REACTION_OPTIONS.map(
+                          (
+                            option
+                          ) => {
+                            const reaction =
+                              option.reaction;
+
+
+                            const count =
+                              getReactionCount(
+                                moment.id,
+
+                                reaction
+                              );
+
+
+                            const selected =
+                              myReaction ===
+                              reaction;
+
+
+                            const actionKey =
+                              `${moment.id}-${reaction}`;
+
+
+                            return (
+                              <TouchableOpacity
+                                key={
+                                  reaction
+                                }
+                                style={[
+                                  styles.reactionButton,
+
+                                  selected &&
+                                    styles.reactionButtonSelected,
+                                ]}
+                                onPress={() =>
+                                  reactToMoment(
+                                    moment.id,
+
+                                    reaction
+                                  )
+                                }
+                                disabled={
+                                  reactingKey ===
+                                    actionKey
+                                }
+                              >
+                                {reactingKey ===
+                                actionKey ? (
+                                  <ActivityIndicator
+                                    size="small"
+                                    color={
+                                      selected
+                                        ? theme.colors.primaryText
+                                        : theme.colors.primary
+                                    }
+                                  />
+                                ) : (
+                                  <>
+                                    <Text
+                                      style={
+                                        styles.reactionEmoji
+                                      }
+                                    >
+                                      {
+                                        reaction
+                                      }
+                                    </Text>
+
+                                    <Text
+                                      style={[
+                                        styles.reactionLabel,
+
+                                        selected &&
+                                          styles.reactionLabelSelected,
+                                      ]}
+                                    >
+                                      {
+                                        option.label
+                                      }
+                                    </Text>
+
+                                    {count >
+                                      0 && (
+                                      <Text
+                                        style={[
+                                          styles.reactionCount,
+
+                                          selected &&
+                                            styles.reactionCountSelected,
+                                        ]}
+                                      >
+                                        {
+                                          count
+                                        }
+                                      </Text>
+                                    )}
+                                  </>
+                                )}
+                              </TouchableOpacity>
+                            );
+                          }
+                        )}
+                      </View>
+                    </View>
+
+
+                    {isMyMoment &&
+                      receivedEncouragements.length >
+                        0 && (
+                      <View
+                        style={
+                          styles.receivedBox
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.receivedTitle
+                          }
+                        >
+                          {
+                            GREEN_HEART_EMOJI
+                          } Friend encouragement
+                        </Text>
+
+                        {receivedEncouragements
+                          .slice(
+                            0,
+                            3
+                          )
+                          .map(
+                            (
+                              encouragement
+                            ) => (
+                              <View
+                                key={
+                                  encouragement.id
+                                }
+                                style={
+                                  styles.receivedMessage
+                                }
+                              >
+                                <Text
+                                  style={
+                                    styles.receivedUsername
+                                  }
+                                >
+                                  @
+                                  {
+                                    encouragement.sender_username
+                                  }
+                                </Text>
+
+                                <Text
+                                  style={
+                                    styles.receivedText
+                                  }
+                                >
+                                  {
+                                    encouragement.message
+                                  }
+                                </Text>
+                              </View>
+                            )
+                          )}
+                      </View>
+                    )}
+
+
+                    {!isMyMoment &&
+                      isFriendMoment &&
+                      !myEncouragement && (
+                      <View
+                        style={
+                          styles.encouragementBox
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.encouragementTitle
+                          }
+                        >
+                          {
+                            MESSAGE_EMOJI
+                          } Encourage your friend
+                        </Text>
+
+                        <TextInput
+                          style={
+                            styles.encouragementInput
+                          }
+                          placeholder="You got this!"
+                          placeholderTextColor={
+                            theme.colors.textMuted
+                          }
+                          value={
+                            draft
+                          }
+                          onChangeText={(
+                            value
+                          ) =>
+                            setEncouragementDrafts(
+                              (
+                                current
+                              ) => ({
+                                ...current,
+
+                                [moment.id]:
+                                  value,
+                              })
+                            )
+                          }
+                          maxLength={
+                            120
+                          }
+                          selectionColor={
+                            theme.colors.primary
+                          }
+                        />
+
+                        <View
+                          style={
+                            styles.encouragementFooter
+                          }
+                        >
+                          <Text
+                            style={
+                              styles.characterCount
+                            }
+                          >
+                            {
+                              draft.length
+                            }
+                            /120
+                          </Text>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.sendEncouragementButton,
+
+                              !draft.trim() &&
+                                styles.sendEncouragementButtonDisabled,
+                            ]}
+                            onPress={() =>
+                              sendEncouragement(
+                                moment
+                              )
+                            }
+                            disabled={
+                              sendingEncouragement ===
+                                moment.id ||
+                              !draft.trim()
+                            }
+                          >
+                            {sendingEncouragement ===
+                            moment.id ? (
+                              <ActivityIndicator
+                                size="small"
+                                color={
+                                  theme.colors.primaryText
+                                }
+                              />
+                            ) : (
+                              <Text
+                                style={
+                                  styles.sendEncouragementText
+                                }
+                              >
+                                Send
+                              </Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+
+
+                    {!isMyMoment &&
+                      isFriendMoment &&
+                      myEncouragement && (
+                      <View
+                        style={
+                          styles.sentBox
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.sentTitle
+                          }
+                        >
+                          Encouragement sent
+                        </Text>
+
+                        <Text
+                          style={
+                            styles.sentText
+                          }
+                        >
+                          "
+                          {
+                            myEncouragement.message
+                          }
+                          "
+                        </Text>
+                      </View>
+                    )}
+
+
+                    {!isMyMoment &&
+                      !isFriendMoment && (
+                      <Text
+                        style={
+                          styles.strangerNotice
+                        }
+                      >
+                        Preset reactions only.
+                        Become friends to send
+                        a custom message.
+                      </Text>
+                    )}
+
+
+                    {isMyMoment && (
+                      <View
+                        style={
+                          styles.ownerActions
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.yourMoment
+                          }
+                        >
+                          Your TREAT
+                        </Text>
+
+                        <TouchableOpacity
+                          style={[
+                            styles.deleteMomentButton,
+
+                            deletingMomentId ===
+                              moment.id &&
+                              styles.deleteMomentButtonDisabled,
+                          ]}
+                          onPress={() =>
+                            deleteMoment(
+                              moment
+                            )
+                          }
+                          disabled={
+                            deletingMomentId ===
+                            moment.id
+                          }
+                        >
+                          {deletingMomentId ===
+                          moment.id ? (
+                            <ActivityIndicator
+                              size="small"
+                              color={
+                                theme.colors.danger
+                              }
+                            />
+                          ) : (
+                            <Text
+                              style={
+                                styles.deleteMomentText
+                              }
+                            >
+                              Delete Post
+                            </Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
                 </View>
-              </View>
-            )
+              );
+            }
           )}
         </View>
       )}
@@ -2355,6 +4234,12 @@ function createStyles(
       justifyContent:
         'space-between',
 
+      flexWrap:
+        'wrap',
+
+      gap:
+        18,
+
       marginBottom:
         18,
 
@@ -2426,6 +4311,15 @@ function createStyles(
     },
 
 
+    heroSide: {
+      minWidth:
+        170,
+
+      gap:
+        10,
+    },
+
+
     activeSummary: {
       minWidth:
         150,
@@ -2474,6 +4368,87 @@ function createStyles(
 
       marginTop:
         3,
+    },
+
+
+    notificationButton: {
+      minHeight:
+        44,
+
+      backgroundColor:
+        theme.colors.surface,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
+
+      borderRadius:
+        14,
+
+      paddingHorizontal:
+        14,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      gap:
+        8,
+    },
+
+
+    notificationButtonText: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '700',
+    },
+
+
+    notificationBadge: {
+      minWidth:
+        22,
+
+      height:
+        22,
+
+      borderRadius:
+        11,
+
+      paddingHorizontal:
+        6,
+
+      backgroundColor:
+        theme.colors.danger,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+    },
+
+
+    notificationBadgeText: {
+      color:
+        '#FFFFFF',
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '800',
     },
 
 
@@ -2993,6 +4968,129 @@ function createStyles(
     },
 
 
+    peopleCard: {
+      backgroundColor:
+        theme.colors.surfaceSecondary,
+
+      borderRadius:
+        13,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
+
+      padding:
+        13,
+
+      marginTop:
+        14,
+    },
+
+
+    peopleTitle: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        13,
+
+      fontWeight:
+        '800',
+    },
+
+
+    peopleEmpty: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        12,
+
+      marginTop:
+        7,
+    },
+
+
+    peoplePills: {
+      flexDirection:
+        'row',
+
+      flexWrap:
+        'wrap',
+
+      gap:
+        7,
+
+      marginTop:
+        8,
+    },
+
+
+    personPill: {
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      borderRadius:
+        999,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primary,
+
+      paddingHorizontal:
+        9,
+
+      paddingVertical:
+        5,
+    },
+
+
+    personPillText: {
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '700',
+    },
+
+
+    locationPeople: {
+      marginTop:
+        14,
+    },
+
+
+    locationPeopleTitle: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '800',
+    },
+
+
+    locationPeopleEmpty: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      marginTop:
+        5,
+    },
+
+
     locationGrid: {
       flexDirection:
         'row',
@@ -3446,6 +5544,441 @@ function createStyles(
     },
 
 
+    reactionSection: {
+      marginTop:
+        14,
+
+      paddingTop:
+        12,
+
+      borderTopWidth:
+        1,
+
+      borderTopColor:
+        theme.colors.border,
+    },
+
+
+    reactionTitle: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        13,
+
+      fontWeight:
+        '800',
+    },
+
+
+    reactionHint: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      marginTop:
+        2,
+    },
+
+
+    reactionRow: {
+      flexDirection:
+        'row',
+
+      flexWrap:
+        'wrap',
+
+      gap:
+        7,
+
+      marginTop:
+        10,
+    },
+
+
+    reactionButton: {
+      minWidth:
+        48,
+
+      minHeight:
+        38,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      gap:
+        5,
+
+      paddingHorizontal:
+        10,
+
+      paddingVertical:
+        7,
+
+      borderRadius:
+        999,
+
+      backgroundColor:
+        theme.colors.surfaceSecondary,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.borderStrong,
+    },
+
+
+    reactionButtonSelected: {
+      backgroundColor:
+        theme.colors.primary,
+
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    reactionEmoji: {
+      fontSize:
+        17,
+    },
+
+
+    reactionLabel: {
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '700',
+    },
+
+
+    reactionLabelSelected: {
+      color:
+        theme.colors.primaryText,
+    },
+
+
+    reactionCount: {
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '700',
+    },
+
+
+    reactionCountSelected: {
+      color:
+        theme.colors.primaryText,
+    },
+
+
+    encouragementBox: {
+      marginTop:
+        14,
+
+      backgroundColor:
+        theme.colors.surfaceSecondary,
+
+      borderRadius:
+        13,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
+
+      padding:
+        12,
+    },
+
+
+    encouragementTitle: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        12,
+
+      fontWeight:
+        '700',
+
+      marginBottom:
+        9,
+    },
+
+
+    encouragementInput: {
+      minHeight:
+        42,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.borderStrong,
+
+      borderRadius:
+        10,
+
+      paddingHorizontal:
+        11,
+
+      paddingVertical:
+        9,
+
+      backgroundColor:
+        theme.colors.inputBackground,
+
+      color:
+        theme.colors.text,
+
+      fontSize:
+        13,
+    },
+
+
+    encouragementFooter: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'space-between',
+
+      marginTop:
+        8,
+    },
+
+
+    characterCount: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        10,
+    },
+
+
+    sendEncouragementButton: {
+      minWidth:
+        76,
+
+      minHeight:
+        34,
+
+      borderRadius:
+        9,
+
+      paddingHorizontal:
+        14,
+
+      backgroundColor:
+        theme.colors.primary,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+    },
+
+
+    sendEncouragementButtonDisabled: {
+      opacity:
+        0.5,
+    },
+
+
+    sendEncouragementText: {
+      color:
+        theme.colors.primaryText,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '700',
+    },
+
+
+    sentBox: {
+      marginTop:
+        14,
+
+      backgroundColor:
+        theme.colors.successSoft,
+
+      borderRadius:
+        12,
+
+      padding:
+        11,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.success,
+    },
+
+
+    sentTitle: {
+      color:
+        theme.colors.success,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '800',
+    },
+
+
+    sentText: {
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        12,
+
+      lineHeight:
+        18,
+
+      marginTop:
+        4,
+    },
+
+
+    receivedBox: {
+      marginTop:
+        14,
+
+      backgroundColor:
+        theme.colors.successSoft,
+
+      borderRadius:
+        12,
+
+      padding:
+        11,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.success,
+    },
+
+
+    receivedTitle: {
+      color:
+        theme.colors.success,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '800',
+
+      marginBottom:
+        7,
+    },
+
+
+    receivedMessage: {
+      paddingTop:
+        7,
+
+      paddingBottom:
+        7,
+
+      borderTopWidth:
+        1,
+
+      borderTopColor:
+        theme.colors.border,
+    },
+
+
+    receivedUsername: {
+      color:
+        theme.colors.text,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '700',
+    },
+
+
+    receivedText: {
+      color:
+        theme.colors.textSecondary,
+
+      fontSize:
+        12,
+
+      lineHeight:
+        18,
+
+      marginTop:
+        2,
+    },
+
+
+    strangerNotice: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize:
+        11,
+
+      lineHeight:
+        17,
+
+      marginTop:
+        12,
+    },
+
+
+    ownerActions: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'space-between',
+
+      gap:
+        10,
+
+      marginTop:
+        12,
+    },
+
+
     yourMoment: {
       alignSelf:
         'flex-start',
@@ -3463,16 +5996,61 @@ function createStyles(
         9,
 
       paddingVertical:
-        4,
+        5,
 
       fontSize:
         10,
 
       fontWeight:
         '700',
+    },
 
-      marginTop:
-        9,
+
+    deleteMomentButton: {
+      minHeight:
+        32,
+
+      paddingHorizontal:
+        12,
+
+      paddingVertical:
+        6,
+
+      borderRadius:
+        999,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.danger,
+
+      backgroundColor:
+        theme.colors.surface,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+    },
+
+
+    deleteMomentButtonDisabled: {
+      opacity:
+        0.55,
+    },
+
+
+    deleteMomentText: {
+      color:
+        theme.colors.danger,
+
+      fontSize:
+        11,
+
+      fontWeight:
+        '800',
     },
 
 
@@ -3513,14 +6091,8 @@ function createStyles(
       backgroundColor:
         theme.colors.primarySoft,
 
-      color:
-        theme.colors.primarySoftText,
-
       fontSize:
-        22,
-
-      fontWeight:
-        '800',
+        24,
 
       textAlign:
         'center',

@@ -178,6 +178,15 @@ export default function GoalsScreen() {
     useState('');
 
 
+  const [
+    deletingGoalId,
+    setDeletingGoalId,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
   const selectedGoal =
     goals.find(
       (
@@ -983,13 +992,355 @@ export default function GoalsScreen() {
   }
 
 
-  function deleteGoal(
-    goalId: string
+  async function performDeleteGoal(
+    goalId:
+      string
   ) {
+    try {
+      setDeletingGoalId(
+        goalId
+      );
+
+
+      const {
+        data: {
+          user,
+        },
+
+        error:
+          userError,
+      } =
+        await supabase
+          .auth
+          .getUser();
+
+
+      if (
+        userError
+      ) {
+        throw userError;
+      }
+
+
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
+
+        return;
+      }
+
+
+      /*
+        Read any TREAT Moment image
+        paths before deleting the goal.
+
+        If the database relationship
+        cascades TREAT Moments when a
+        goal is deleted, we can still
+        clean up the private Storage
+        files afterward.
+      */
+
+      const {
+        data:
+          goalMoments,
+
+        error:
+          momentReadError,
+      } =
+        await supabase
+          .from(
+            'treat_moments'
+          )
+          .select(
+            `
+            id,
+            image_path
+            `
+          )
+          .eq(
+            'goal_id',
+            goalId
+          )
+          .eq(
+            'user_id',
+            user.id
+          );
+
+
+      if (
+        momentReadError
+      ) {
+        throw momentReadError;
+      }
+
+
+      let {
+        data:
+          deletedGoals,
+
+        error:
+          deleteError,
+      } =
+        await supabase
+          .from(
+            'goals'
+          )
+          .delete()
+          .eq(
+            'id',
+            goalId
+          )
+          .eq(
+            'user_id',
+            user.id
+          )
+          .select(
+            'id'
+          );
+
+
+      /*
+        Some database schemas may not
+        cascade TREAT Moments when the
+        parent goal is deleted.
+
+        If that foreign-key relationship
+        blocks the goal deletion, remove
+        this user's TREAT Moment first and
+        retry the goal delete.
+      */
+
+      if (
+        deleteError?.code ===
+          '23503' &&
+        (
+          goalMoments ??
+          []
+        ).length >
+          0
+      ) {
+        const momentIds =
+          (
+            goalMoments ??
+            []
+          ).map(
+            (
+              moment
+            ) =>
+              moment.id
+          );
+
+
+        const {
+          error:
+            momentDeleteError,
+        } =
+          await supabase
+            .from(
+              'treat_moments'
+            )
+            .delete()
+            .in(
+              'id',
+              momentIds
+            )
+            .eq(
+              'user_id',
+              user.id
+            );
+
+
+        if (
+          momentDeleteError
+        ) {
+          throw momentDeleteError;
+        }
+
+
+        const retry =
+          await supabase
+            .from(
+              'goals'
+            )
+            .delete()
+            .eq(
+              'id',
+              goalId
+            )
+            .eq(
+              'user_id',
+              user.id
+            )
+            .select(
+              'id'
+            );
+
+
+        deletedGoals =
+          retry.data;
+
+        deleteError =
+          retry.error;
+      }
+
+
+      if (
+        deleteError
+      ) {
+        throw deleteError;
+      }
+
+
+      if (
+        !deletedGoals ||
+        deletedGoals.length ===
+          0
+      ) {
+        throw new Error(
+          'The goal could not be deleted. Your account may not have permission to delete this goal.'
+        );
+      }
+
+
+      const imagePaths =
+        (
+          goalMoments ??
+          []
+        )
+          .map(
+            (
+              moment
+            ) =>
+              moment.image_path
+          )
+          .filter(
+            (
+              imagePath
+            ): imagePath is string =>
+              !!imagePath
+          );
+
+
+      if (
+        imagePaths.length >
+        0
+      ) {
+        const {
+          error:
+            storageError,
+        } =
+          await supabase
+            .storage
+            .from(
+              'treat-moments'
+            )
+            .remove(
+              imagePaths
+            );
+
+
+        if (
+          storageError
+        ) {
+          console.warn(
+            'Goal deleted, but a TREAT Moment image could not be removed:',
+            storageError.message
+          );
+        }
+      }
+
+
+      setGoals(
+        (
+          currentGoals
+        ) =>
+          currentGoals
+            .filter(
+              (
+                goal
+              ) =>
+                goal.id !==
+                goalId
+            )
+      );
+
+
+      setShowGoalDetails(
+        false
+      );
+
+
+      setSelectedGoalId(
+        null
+      );
+    } catch (
+      error: any
+    ) {
+      if (
+        Platform.OS ===
+          'web' &&
+        typeof window !==
+          'undefined'
+      ) {
+        window.alert(
+          `Could not delete goal: ${error.message}`
+        );
+      } else {
+        Alert.alert(
+          'Could not delete goal',
+          error.message
+        );
+      }
+    } finally {
+      setDeletingGoalId(
+        null
+      );
+    }
+  }
+
+
+  function deleteGoal(
+    goalId:
+      string
+  ) {
+    const message =
+      'This will delete the goal, its tasks, and any TREAT Moment shared from this goal.';
+
+
+    if (
+      Platform.OS ===
+        'web' &&
+      typeof window !==
+        'undefined'
+    ) {
+      const confirmed =
+        window.confirm(
+          `Delete goal?\n\n${message}`
+        );
+
+
+      if (
+        confirmed
+      ) {
+        void performDeleteGoal(
+          goalId
+        );
+      }
+
+
+      return;
+    }
+
+
     Alert.alert(
       'Delete goal?',
 
-      'This will also delete all tasks for this goal.',
+      message,
 
       [
         {
@@ -1008,57 +1359,9 @@ export default function GoalsScreen() {
             'destructive',
 
           onPress:
-            async () => {
-              const {
-                error,
-              } =
-                await supabase
-                  .from(
-                    'goals'
-                  )
-                  .delete()
-                  .eq(
-                    'id',
-                    goalId
-                  );
-
-
-              if (
-                error
-              ) {
-                Alert.alert(
-                  'Could not delete goal',
-
-                  error.message
-                );
-
-
-                return;
-              }
-
-
-              setGoals(
-                (
-                  currentGoals
-                ) =>
-                  currentGoals
-                    .filter(
-                      (
-                        goal
-                      ) =>
-                        goal.id !==
-                        goalId
-                    )
-              );
-
-
-              setShowGoalDetails(
-                false
-              );
-
-
-              setSelectedGoalId(
-                null
+            () => {
+              void performDeleteGoal(
+                goalId
               );
             },
         },
@@ -1965,22 +2268,39 @@ export default function GoalsScreen() {
 
 
             <TouchableOpacity
-              style={
-                styles.deleteButton
-              }
+              style={[
+                styles.deleteButton,
+
+                deletingGoalId ===
+                  selectedGoal.id &&
+                  styles.deleteButtonDisabled,
+              ]}
               onPress={() =>
                 deleteGoal(
                   selectedGoal.id
                 )
               }
+              disabled={
+                deletingGoalId ===
+                selectedGoal.id
+              }
             >
-              <Text
-                style={
-                  styles.deleteText
-                }
-              >
-                Delete Goal
-              </Text>
+              {deletingGoalId ===
+              selectedGoal.id ? (
+                <ActivityIndicator
+                  color={
+                    theme.colors.danger
+                  }
+                />
+              ) : (
+                <Text
+                  style={
+                    styles.deleteText
+                  }
+                >
+                  Delete Goal
+                </Text>
+              )}
             </TouchableOpacity>
           </ScrollView>
         )}
@@ -2967,6 +3287,12 @@ function createStyles(
 
       backgroundColor:
         theme.colors.surface,
+    },
+
+
+    deleteButtonDisabled: {
+      opacity:
+        0.6,
     },
 
 

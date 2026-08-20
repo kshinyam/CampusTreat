@@ -60,6 +60,15 @@ type ActivityRow = {
 };
 
 
+type ActiveCheckinPerson = {
+  location_id: string;
+
+  user_id: string;
+
+  username: string;
+};
+
+
 type MomentLocation = {
   name: string;
 
@@ -162,6 +171,15 @@ export default function CampusMapScreen() {
         number
       >
     >({});
+
+
+  const [
+    activeCheckins,
+    setActiveCheckins,
+  ] =
+    useState<
+      ActiveCheckinPerson[]
+    >([]);
 
 
   const [
@@ -761,6 +779,28 @@ export default function CampusMapScreen() {
       ======================================================
       */
 
+      const {
+        data:
+          activeCheckinData,
+
+        error:
+          activeCheckinError,
+      } =
+        await (
+          supabase.rpc as
+            any
+        )(
+          'get_campus_checkin_people'
+        );
+
+
+      if (
+        activeCheckinError
+      ) {
+        throw activeCheckinError;
+      }
+
+
       const now =
         new Date()
           .toISOString();
@@ -1171,6 +1211,14 @@ export default function CampusMapScreen() {
       );
 
 
+      setActiveCheckins(
+        (
+          activeCheckinData ??
+          []
+        ) as ActiveCheckinPerson[]
+      );
+
+
       setMyLocationId(
         myCheckin
           ?.location_id ??
@@ -1216,6 +1264,17 @@ export default function CampusMapScreen() {
         locationId
       ] ??
       0
+    );
+  }
+
+
+  function getPeopleAtLocation(
+    locationId: string
+  ) {
+    return activeCheckins.filter(
+      (checkin) =>
+        checkin.location_id ===
+        locationId
     );
   }
 
@@ -1670,7 +1729,7 @@ export default function CampusMapScreen() {
       Alert.alert(
         'Checked in 📍',
 
-        `You're now checked in at ${location.name}. Your exact location is not shared.`
+        `You're now checked in at ${location.name}. Your public username is visible at this building, but your exact GPS location is not shared.`
       );
     } catch (
       error: any
@@ -1806,6 +1865,14 @@ export default function CampusMapScreen() {
           selectedLocation.id
         )
       : 0;
+
+
+  const selectedPeople =
+    selectedLocation
+      ? getPeopleAtLocation(
+          selectedLocation.id
+        )
+      : [];
 
 
   const isCheckedInHere =
@@ -2761,6 +2828,65 @@ export default function CampusMapScreen() {
           </View>
 
 
+          <View
+            style={
+              styles.peopleSection
+            }
+          >
+            <Text
+              style={
+                styles.peopleTitle
+              }
+            >
+              Checked in now
+            </Text>
+
+            {selectedPeople.length ===
+            0 ? (
+              <Text
+                style={
+                  styles.peopleEmpty
+                }
+              >
+                No one is checked in here right now.
+              </Text>
+            ) : (
+              <View
+                style={
+                  styles.peoplePills
+                }
+              >
+                {selectedPeople.map(
+                  (
+                    checkin
+                  ) => (
+                    <View
+                      key={
+                        checkin.user_id
+                      }
+                      style={
+                        styles.personPill
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.personPillText
+                        }
+                      >
+                        @{checkin.username}
+                        {checkin.user_id ===
+                        currentUserId
+                          ? ' (you)'
+                          : ''}
+                      </Text>
+                    </View>
+                  )
+                )}
+              </View>
+            )}
+          </View>
+
+
           {isCheckedInHere ? (
             <>
               <View
@@ -2840,8 +2966,10 @@ export default function CampusMapScreen() {
               styles.expirationText
             }
           >
-            Check-ins automatically
-            expire after 2 hours.
+            Your public username is visible
+            at this building while checked in.
+            Check-ins automatically expire
+            after 2 hours.
           </Text>
         </View>
       )}
@@ -3810,6 +3938,72 @@ const styles =
       fontSize: 12,
 
       lineHeight: 17,
+    },
+
+
+    peopleSection: {
+      backgroundColor:
+        '#F7F8FA',
+
+      borderRadius: 14,
+
+      padding: 12,
+
+      marginBottom: 14,
+    },
+
+
+    peopleTitle: {
+      color: '#111827',
+
+      fontSize: 13,
+
+      fontWeight: '700',
+    },
+
+
+    peopleEmpty: {
+      color: '#6B7280',
+
+      fontSize: 12,
+
+      marginTop: 7,
+    },
+
+
+    peoplePills: {
+      flexDirection: 'row',
+
+      flexWrap: 'wrap',
+
+      gap: 7,
+
+      marginTop: 8,
+    },
+
+
+    personPill: {
+      backgroundColor:
+        '#E7F3EB',
+
+      borderRadius: 999,
+
+      borderWidth: 1,
+
+      borderColor: '#006633',
+
+      paddingHorizontal: 9,
+
+      paddingVertical: 5,
+    },
+
+
+    personPillText: {
+      color: '#006633',
+
+      fontSize: 11,
+
+      fontWeight: '700',
     },
 
 

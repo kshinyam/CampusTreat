@@ -59,6 +59,74 @@ type Friendship = {
 };
 
 
+const SOCIAL_REACTIONS = [
+  {
+    key:
+      'clap',
+
+    label:
+      'Clap',
+
+    emoji:
+      String.fromCodePoint(
+        0x1f44f
+      ),
+  },
+
+  {
+    key:
+      'fire',
+
+    label:
+      'Fire',
+
+    emoji:
+      String.fromCodePoint(
+        0x1f525
+      ),
+  },
+
+  {
+    key:
+      'strong',
+
+    label:
+      'Strong',
+
+    emoji:
+      String.fromCodePoint(
+        0x1f4aa
+      ),
+  },
+
+  {
+    key:
+      'focus',
+
+    label:
+      'Focus',
+
+    emoji:
+      String.fromCodePoint(
+        0x1f3af
+      ),
+  },
+
+  {
+    key:
+      'celebrate',
+
+    label:
+      'Celebrate',
+
+    emoji:
+      String.fromCodePoint(
+        0x1f389
+      ),
+  },
+] as const;
+
+
 export default function FriendsScreen() {
   const {
     theme,
@@ -1677,61 +1745,34 @@ export default function FriendsScreen() {
             styles.reactionRow
           }
         >
-          <View
-            style={
-              styles.reactionChip
-            }
-          >
-            <Text
-              style={
-                styles.reactionText
-              }
-            >
-              CLAP
-            </Text>
-          </View>
-
-          <View
-            style={
-              styles.reactionChip
-            }
-          >
-            <Text
-              style={
-                styles.reactionText
-              }
-            >
-              FIRE
-            </Text>
-          </View>
-
-          <View
-            style={
-              styles.reactionChip
-            }
-          >
-            <Text
-              style={
-                styles.reactionText
-              }
-            >
-              STRONG
-            </Text>
-          </View>
-
-          <View
-            style={
-              styles.reactionChip
-            }
-          >
-            <Text
-              style={
-                styles.reactionText
-              }
-            >
-              FOCUS
-            </Text>
-          </View>
+          {SOCIAL_REACTIONS.map(
+            (
+              reaction
+            ) => (
+              <View
+                key={
+                  reaction.key
+                }
+                style={
+                  styles.reactionChip
+                }
+                accessible
+                accessibilityLabel={
+                  reaction.label
+                }
+              >
+                <Text
+                  style={
+                    styles.reactionText
+                  }
+                >
+                  {
+                    reaction.emoji
+                  }
+                </Text>
+              </View>
+            )
+          )}
         </View>
 
 
@@ -2466,32 +2507,39 @@ function createStyles(
 
 
     reactionChip: {
+      minWidth: 46,
+
+      minHeight: 42,
+
       backgroundColor:
         theme.colors.surface,
 
       borderRadius: 999,
 
-      paddingHorizontal: 9,
+      paddingHorizontal: 10,
 
-      paddingVertical: 6,
+      paddingVertical: 7,
 
       borderWidth: 1,
 
       borderColor:
         theme.colors.border,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
     },
 
 
     reactionText: {
-      color:
-        theme.colors.primary,
+      fontSize: 23,
 
-      fontSize: 9,
+      lineHeight: 28,
 
-      fontWeight:
-        '800',
-
-      letterSpacing: 0.4,
+      textAlign:
+        'center',
     },
   });
 }

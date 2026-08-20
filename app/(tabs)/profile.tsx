@@ -1133,7 +1133,107 @@ export default function ProfileScreen() {
   }
 
 
-  async function signOut() {
+  async function completeSignOut() {
+    try {
+      setSigningOut(
+        true
+      );
+
+
+      /*
+        Goal deadline reminders are
+        native local notifications.
+
+        Do not call the native
+        notification cleanup path on
+        web, because unsupported web
+        notification behavior should
+        never block authentication.
+      */
+
+      if (
+        Platform.OS !==
+        'web'
+      ) {
+        try {
+          await cancelGoalDeadlineRemindersAsync();
+        } catch (
+          reminderError
+        ) {
+          console.warn(
+            'Could not cancel goal reminders before sign out:',
+            reminderError
+          );
+        }
+      }
+
+
+      const {
+        error,
+      } =
+        await supabase
+          .auth
+          .signOut();
+
+
+      if (
+        error
+      ) {
+        throw error;
+      }
+
+
+      router.replace(
+        '/login'
+      );
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not sign out',
+
+        error.message
+      );
+    } finally {
+      setSigningOut(
+        false
+      );
+    }
+  }
+
+
+  function signOut() {
+    /*
+      React Native Alert button
+      callbacks are not reliable on
+      web. Use the browser's native
+      confirmation dialog instead.
+    */
+
+    if (
+      Platform.OS ===
+      'web'
+    ) {
+      const confirmed =
+        typeof window ===
+        'undefined'
+          ? true
+          : window.confirm(
+              'Are you sure you want to sign out?'
+            );
+
+
+      if (
+        confirmed
+      ) {
+        void completeSignOut();
+      }
+
+
+      return;
+    }
+
+
     Alert.alert(
       'Sign Out',
 
@@ -1156,47 +1256,8 @@ export default function ProfileScreen() {
             'destructive',
 
           onPress:
-            async () => {
-              try {
-                setSigningOut(
-                  true
-                );
-
-
-                await cancelGoalDeadlineRemindersAsync();
-
-
-                const {
-                  error,
-                } =
-                  await supabase
-                    .auth
-                    .signOut();
-
-
-                if (
-                  error
-                ) {
-                  throw error;
-                }
-
-
-                router.replace(
-                  '/login'
-                );
-              } catch (
-                error: any
-              ) {
-                Alert.alert(
-                  'Could not sign out',
-
-                  error.message
-                );
-              } finally {
-                setSigningOut(
-                  false
-                );
-              }
+            () => {
+              void completeSignOut();
             },
         },
       ]
