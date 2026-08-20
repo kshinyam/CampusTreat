@@ -6,9 +6,11 @@ import {
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -20,9 +22,20 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
+
 import {
   supabase,
 } from '../../lib/supabase';
+
+import {
+  cancelGoalDeadlineRemindersAsync,
+  requestGoalReminderPermissionAsync,
+  scheduleTestGoalReminderAsync,
+  syncGoalDeadlineRemindersAsync,
+} from '../../lib/goal-reminders';
 
 
 type Profile = {
@@ -47,6 +60,15 @@ type Profile = {
   last_streak_date:
     | string
     | null;
+
+  deadline_reminders_enabled:
+    boolean;
+
+  deadline_reminder_hour:
+    number;
+
+  deadline_reminder_minute:
+    number;
 };
 
 
@@ -102,6 +124,48 @@ export default function ProfileScreen() {
     useState(false);
 
 
+  const [
+    savingReminders,
+    setSavingReminders,
+  ] =
+    useState(false);
+
+
+  const [
+    showTimePicker,
+    setShowTimePicker,
+  ] =
+    useState(false);
+
+
+  const [
+    reminderHour,
+    setReminderHour,
+  ] =
+    useState(9);
+
+
+  const [
+    reminderMinute,
+    setReminderMinute,
+  ] =
+    useState(0);
+
+
+  const [
+    reminderTimeChanged,
+    setReminderTimeChanged,
+  ] =
+    useState(false);
+
+
+  const [
+    testingReminder,
+    setTestingReminder,
+  ] =
+    useState(false);
+
+
   useFocusEffect(
     useCallback(() => {
       loadProfile();
@@ -124,12 +188,16 @@ export default function ProfileScreen() {
           .getUser();
 
 
-      if (userError) {
+      if (
+        userError
+      ) {
         throw userError;
       }
 
 
-      if (!user) {
+      if (
+        !user
+      ) {
         router.replace(
           '/login'
         );
@@ -156,7 +224,10 @@ export default function ProfileScreen() {
             longest_streak,
             treats_earned,
             map_visibility,
-            last_streak_date
+            last_streak_date,
+            deadline_reminders_enabled,
+            deadline_reminder_hour,
+            deadline_reminder_minute
             `
           )
           .eq(
@@ -166,20 +237,16 @@ export default function ProfileScreen() {
           .maybeSingle();
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
 
-      /*
-        If an authenticated user somehow
-        has no profile, recreate it.
-
-        This preserves the recovery
-        behavior we added earlier.
-      */
-
-      if (!data) {
+      if (
+        !data
+      ) {
         const email =
           user.email
             ?.trim()
@@ -241,6 +308,15 @@ export default function ProfileScreen() {
 
               map_visibility:
                 'friends',
+
+              deadline_reminders_enabled:
+                false,
+
+              deadline_reminder_hour:
+                9,
+
+              deadline_reminder_minute:
+                0,
             })
             .select(
               `
@@ -252,13 +328,18 @@ export default function ProfileScreen() {
               longest_streak,
               treats_earned,
               map_visibility,
-              last_streak_date
+              last_streak_date,
+              deadline_reminders_enabled,
+              deadline_reminder_hour,
+              deadline_reminder_minute
               `
             )
             .single();
 
 
-        if (createError) {
+        if (
+          createError
+        ) {
           throw createError;
         }
 
@@ -275,10 +356,17 @@ export default function ProfileScreen() {
         );
 
 
-        /*
-          Create the corresponding
-          public profile as well.
-        */
+        setReminderHour(
+          createdProfile
+            .deadline_reminder_hour
+        );
+
+
+        setReminderMinute(
+          createdProfile
+            .deadline_reminder_minute
+        );
+
 
         const {
           error:
@@ -334,11 +422,29 @@ export default function ProfileScreen() {
         data.username ??
         ''
       );
+
+
+      setReminderHour(
+        data
+          .deadline_reminder_hour
+      );
+
+
+      setReminderMinute(
+        data
+          .deadline_reminder_minute
+      );
+
+
+      setReminderTimeChanged(
+        false
+      );
     } catch (
       error: any
     ) {
       Alert.alert(
         'Could not load profile',
+
         error.message
       );
     } finally {
@@ -365,7 +471,9 @@ export default function ProfileScreen() {
 
 
   function startEditingUsername() {
-    if (!profile) {
+    if (
+      !profile
+    ) {
       return;
     }
 
@@ -404,9 +512,9 @@ export default function ProfileScreen() {
 
     if (
       trimmed.length <
-      3 ||
+        3 ||
       trimmed.length >
-      20
+        20
     ) {
       return (
         'Username must be between ' +
@@ -447,6 +555,7 @@ export default function ProfileScreen() {
     ) {
       Alert.alert(
         'Invalid username',
+
         validationError
       );
 
@@ -455,10 +564,10 @@ export default function ProfileScreen() {
 
 
     if (
-      newUsername.toLowerCase() ===
+      newUsername
+        .toLowerCase() ===
       (
-        profile
-          ?.username ??
+        profile?.username ??
         ''
       ).toLowerCase()
     ) {
@@ -483,6 +592,7 @@ export default function ProfileScreen() {
         await supabase
           .rpc(
             'set_my_username',
+
             {
               p_username:
                 newUsername,
@@ -490,10 +600,12 @@ export default function ProfileScreen() {
           );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         if (
           error.code ===
-          '23505' ||
+            '23505' ||
           error.message
             .toLowerCase()
             .includes(
@@ -502,6 +614,7 @@ export default function ProfileScreen() {
         ) {
           Alert.alert(
             'Username unavailable',
+
             `@${newUsername} is already taken.`
           );
 
@@ -519,7 +632,9 @@ export default function ProfileScreen() {
 
 
       setProfile(
-        (current) =>
+        (
+          current
+        ) =>
           current
             ? {
                 ...current,
@@ -543,6 +658,7 @@ export default function ProfileScreen() {
 
       Alert.alert(
         'Username updated',
+
         `Your public username is now @${savedUsername}.`
       );
     } catch (
@@ -550,6 +666,7 @@ export default function ProfileScreen() {
     ) {
       Alert.alert(
         'Could not update username',
+
         error.message
       );
     } finally {
@@ -560,10 +677,382 @@ export default function ProfileScreen() {
   }
 
 
+  function formatReminderTime(
+    hour: number,
+
+    minute: number
+  ) {
+    const date =
+      new Date();
+
+
+    date.setHours(
+      hour,
+      minute,
+      0,
+      0
+    );
+
+
+    return date
+      .toLocaleTimeString(
+        'en-US',
+        {
+          hour:
+            'numeric',
+
+          minute:
+            '2-digit',
+        }
+      );
+  }
+
+
+  function getReminderPickerDate() {
+    const date =
+      new Date();
+
+
+    date.setHours(
+      reminderHour,
+      reminderMinute,
+      0,
+      0
+    );
+
+
+    return date;
+  }
+
+
+  async function toggleDeadlineReminders(
+    enabled: boolean
+  ) {
+    if (
+      !profile
+    ) {
+      return;
+    }
+
+
+    try {
+      setSavingReminders(
+        true
+      );
+
+
+      if (
+        enabled
+      ) {
+        const permissionGranted =
+          await requestGoalReminderPermissionAsync();
+
+
+        if (
+          !permissionGranted
+        ) {
+          Alert.alert(
+            'Notifications not allowed',
+
+            'Enable notifications for Campus TREAT in your phone settings to use deadline reminders.'
+          );
+
+          return;
+        }
+      }
+
+
+      const {
+        error,
+      } =
+        await supabase
+          .from(
+            'profiles'
+          )
+          .update({
+            deadline_reminders_enabled:
+              enabled,
+          })
+          .eq(
+            'id',
+            profile.id
+          );
+
+
+      if (
+        error
+      ) {
+        throw error;
+      }
+
+
+      setProfile(
+        (
+          current
+        ) =>
+          current
+            ? {
+                ...current,
+
+                deadline_reminders_enabled:
+                  enabled,
+              }
+            : current
+      );
+
+
+      if (
+        enabled
+      ) {
+        const result =
+          await syncGoalDeadlineRemindersAsync();
+
+
+        Alert.alert(
+          'Deadline reminders enabled 🔔',
+
+          result.scheduled ===
+          0
+            ? 'Reminders are enabled. No future deadline reminders need to be scheduled right now.'
+            : `${result.scheduled} upcoming reminder${
+                result.scheduled ===
+                1
+                  ? ''
+                  : 's'
+              } scheduled.`
+        );
+      } else {
+        await cancelGoalDeadlineRemindersAsync();
+
+
+        Alert.alert(
+          'Deadline reminders off',
+
+          'Campus TREAT deadline reminders have been cancelled.'
+        );
+      }
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not update reminders',
+
+        error.message
+      );
+    } finally {
+      setSavingReminders(
+        false
+      );
+    }
+  }
+
+
+  function changeReminderTime(
+    event:
+      DateTimePickerEvent,
+
+    selectedDate?:
+      Date
+  ) {
+    if (
+      Platform.OS ===
+      'android'
+    ) {
+      setShowTimePicker(
+        false
+      );
+    }
+
+
+    if (
+      event.type ===
+        'dismissed' ||
+      !selectedDate
+    ) {
+      return;
+    }
+
+
+    setReminderHour(
+      selectedDate
+        .getHours()
+    );
+
+
+    setReminderMinute(
+      selectedDate
+        .getMinutes()
+    );
+
+
+    setReminderTimeChanged(
+      true
+    );
+  }
+
+
+  async function saveReminderTime() {
+    if (
+      !profile
+    ) {
+      return;
+    }
+
+
+    try {
+      setSavingReminders(
+        true
+      );
+
+
+      const {
+        error,
+      } =
+        await supabase
+          .from(
+            'profiles'
+          )
+          .update({
+            deadline_reminder_hour:
+              reminderHour,
+
+            deadline_reminder_minute:
+              reminderMinute,
+          })
+          .eq(
+            'id',
+            profile.id
+          );
+
+
+      if (
+        error
+      ) {
+        throw error;
+      }
+
+
+      setProfile(
+        (
+          current
+        ) =>
+          current
+            ? {
+                ...current,
+
+                deadline_reminder_hour:
+                  reminderHour,
+
+                deadline_reminder_minute:
+                  reminderMinute,
+              }
+            : current
+      );
+
+
+      setReminderTimeChanged(
+        false
+      );
+
+
+      if (
+        profile
+          .deadline_reminders_enabled
+      ) {
+        const result =
+          await syncGoalDeadlineRemindersAsync();
+
+
+        Alert.alert(
+          'Reminder time updated',
+
+          `${result.scheduled} upcoming reminder${
+            result.scheduled ===
+            1
+              ? ''
+              : 's'
+          } rescheduled for ${formatReminderTime(
+            reminderHour,
+            reminderMinute
+          )}.`
+        );
+      } else {
+        Alert.alert(
+          'Reminder time saved',
+
+          `Future reminders will use ${formatReminderTime(
+            reminderHour,
+            reminderMinute
+          )}.`
+        );
+      }
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not save reminder time',
+
+        error.message
+      );
+    } finally {
+      setSavingReminders(
+        false
+      );
+    }
+  }
+
+
+  async function testReminder() {
+    try {
+      setTestingReminder(
+        true
+      );
+
+
+      const scheduled =
+        await scheduleTestGoalReminderAsync();
+
+
+      if (
+        !scheduled
+      ) {
+        Alert.alert(
+          'Notifications not allowed',
+
+          'Enable notifications for Campus TREAT in your phone settings first.'
+        );
+
+        return;
+      }
+
+
+      Alert.alert(
+        'Test scheduled 🔔',
+
+        'A Campus TREAT notification should appear in about 5 seconds.'
+      );
+    } catch (
+      error: any
+    ) {
+      Alert.alert(
+        'Could not test reminder',
+
+        error.message
+      );
+    } finally {
+      setTestingReminder(
+        false
+      );
+    }
+  }
+
+
   async function signOut() {
     Alert.alert(
       'Sign Out',
+
       'Are you sure you want to sign out?',
+
       [
         {
           text:
@@ -588,6 +1077,9 @@ export default function ProfileScreen() {
                 );
 
 
+                await cancelGoalDeadlineRemindersAsync();
+
+
                 const {
                   error,
                 } =
@@ -596,7 +1088,9 @@ export default function ProfileScreen() {
                     .signOut();
 
 
-                if (error) {
+                if (
+                  error
+                ) {
                   throw error;
                 }
 
@@ -609,6 +1103,7 @@ export default function ProfileScreen() {
               ) {
                 Alert.alert(
                   'Could not sign out',
+
                   error.message
                 );
               } finally {
@@ -1088,6 +1583,225 @@ export default function ProfileScreen() {
               Earned
             </Text>
           </View>
+        </View>
+      </View>
+
+
+      <View
+        style={
+          styles.section
+        }
+      >
+        <Text
+          style={
+            styles.sectionTitle
+          }
+        >
+          Deadline Reminders
+        </Text>
+
+
+        <View
+          style={
+            styles.card
+          }
+        >
+          <View
+            style={
+              styles.reminderToggleRow
+            }
+          >
+            <View
+              style={
+                styles.reminderToggleText
+              }
+            >
+              <Text
+                style={
+                  styles.reminderTitle
+                }
+              >
+                🔔 Goal reminders
+              </Text>
+
+              <Text
+                style={
+                  styles.reminderDescription
+                }
+              >
+                Remind me the day
+                before and the day
+                a goal is due.
+              </Text>
+            </View>
+
+
+            {savingReminders ? (
+              <ActivityIndicator
+                color="#006633"
+              />
+            ) : (
+              <Switch
+                value={
+                  profile
+                    .deadline_reminders_enabled
+                }
+                onValueChange={
+                  toggleDeadlineReminders
+                }
+              />
+            )}
+          </View>
+
+
+          <View
+            style={
+              styles.divider
+            }
+          />
+
+
+          <Text
+            style={
+              styles.fieldLabel
+            }
+          >
+            Reminder time
+          </Text>
+
+
+          <TouchableOpacity
+            style={
+              styles.timeButton
+            }
+            onPress={() =>
+              setShowTimePicker(
+                !showTimePicker
+              )
+            }
+          >
+            <Text
+              style={
+                styles.timeButtonText
+              }
+            >
+              🕘{' '}
+              {
+                formatReminderTime(
+                  reminderHour,
+                  reminderMinute
+                )
+              }
+            </Text>
+
+            <Text
+              style={
+                styles.editText
+              }
+            >
+              Change
+            </Text>
+          </TouchableOpacity>
+
+
+          {showTimePicker && (
+            <View
+              style={
+                styles.timePickerContainer
+              }
+            >
+              <DateTimePicker
+                value={
+                  getReminderPickerDate()
+                }
+                mode="time"
+                display={
+                  Platform.OS ===
+                  'ios'
+                    ? 'spinner'
+                    : 'default'
+                }
+                onChange={
+                  changeReminderTime
+                }
+                themeVariant="light"
+                textColor="#111827"
+              />
+            </View>
+          )}
+
+
+          {reminderTimeChanged && (
+            <TouchableOpacity
+              style={
+                styles.saveReminderButton
+              }
+              onPress={
+                saveReminderTime
+              }
+              disabled={
+                savingReminders
+              }
+            >
+              {savingReminders ? (
+                <ActivityIndicator
+                  color="#FFFFFF"
+                />
+              ) : (
+                <Text
+                  style={
+                    styles.saveReminderButtonText
+                  }
+                >
+                  Save Reminder Time
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
+
+
+          <Text
+            style={
+              styles.reminderExample
+            }
+          >
+            Example: A goal due
+            Tuesday will remind you
+            Monday and Tuesday at{' '}
+            {
+              formatReminderTime(
+                reminderHour,
+                reminderMinute
+              )
+            }.
+          </Text>
+
+
+          <TouchableOpacity
+            style={
+              styles.testReminderButton
+            }
+            onPress={
+              testReminder
+            }
+            disabled={
+              testingReminder
+            }
+          >
+            {testingReminder ? (
+              <ActivityIndicator
+                color="#006633"
+              />
+            ) : (
+              <Text
+                style={
+                  styles.testReminderText
+                }
+              >
+                Send Test Reminder
+              </Text>
+            )}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -1668,6 +2382,159 @@ const styles =
       lineHeight: 15,
 
       marginTop: 3,
+    },
+
+
+    reminderToggleRow: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'space-between',
+    },
+
+
+    reminderToggleText: {
+      flex: 1,
+
+      paddingRight: 15,
+    },
+
+
+    reminderTitle: {
+      color:
+        '#111827',
+
+      fontWeight:
+        '700',
+
+      fontSize: 15,
+    },
+
+
+    reminderDescription: {
+      color:
+        '#6B7280',
+
+      fontSize: 12,
+
+      lineHeight: 18,
+
+      marginTop: 4,
+    },
+
+
+    timeButton: {
+      borderWidth: 1,
+
+      borderColor:
+        '#E5E7EB',
+
+      borderRadius: 12,
+
+      paddingHorizontal: 13,
+
+      paddingVertical: 10,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'space-between',
+    },
+
+
+    timeButtonText: {
+      color:
+        '#111827',
+
+      fontWeight:
+        '600',
+
+      fontSize: 15,
+    },
+
+
+    timePickerContainer: {
+      backgroundColor:
+        '#FFFFFF',
+
+      borderRadius: 12,
+
+      overflow:
+        'hidden',
+
+      marginTop: 8,
+    },
+
+
+    saveReminderButton: {
+      backgroundColor:
+        '#006633',
+
+      borderRadius: 11,
+
+      paddingVertical: 11,
+
+      alignItems:
+        'center',
+
+      marginTop: 10,
+    },
+
+
+    saveReminderButtonText: {
+      color:
+        '#FFFFFF',
+
+      fontWeight:
+        '700',
+    },
+
+
+    reminderExample: {
+      color:
+        '#6B7280',
+
+      fontSize: 11,
+
+      lineHeight: 17,
+
+      marginTop: 12,
+    },
+
+
+    testReminderButton: {
+      borderWidth: 1,
+
+      borderColor:
+        '#006633',
+
+      borderRadius: 11,
+
+      paddingVertical: 11,
+
+      alignItems:
+        'center',
+
+      marginTop: 13,
+    },
+
+
+    testReminderText: {
+      color:
+        '#006633',
+
+      fontWeight:
+        '700',
+
+      fontSize: 13,
     },
 
 
