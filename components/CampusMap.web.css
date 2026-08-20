@@ -1,0 +1,100 @@
+.campus-leaflet-map {
+  width: 100%;
+  height: 480px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e5e7eb;
+  z-index: 0;
+}
+
+.campus-leaflet-map .leaflet-control-attribution {
+  font-size: 10px;
+}
+
+.campus-map-marker-wrapper {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.campus-map-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 74px;
+  min-height: 46px;
+
+  padding: 5px 9px;
+
+  background: #ffffff;
+  border: 3px solid #006633;
+  border-radius: 13px;
+
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+
+  color: #111827;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.campus-map-marker--checked {
+  background: #006633;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.campus-map-marker__top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.campus-map-marker__code {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.campus-map-marker__count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 20px;
+  height: 20px;
+
+  padding: 0 5px;
+
+  border-radius: 10px;
+
+  background: #006633;
+  color: #ffffff;
+
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.campus-map-marker--checked .campus-map-marker__count {
+  background: #ffffff;
+  color: #006633;
+}
+
+.campus-map-marker__label {
+  margin-top: 2px;
+
+  max-width: 95px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  font-size: 9px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .campus-leaflet-map {
+    height: 380px;
+    border-radius: 14px;
+  }
+}

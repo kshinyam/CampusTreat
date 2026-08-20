@@ -1,5 +1,8 @@
 ﻿import {
+  createElement,
   useCallback,
+  useEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -19,9 +22,24 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
+import 'leaflet/dist/leaflet.css';
+import './CampusMap.web.css';
+
 import {
   supabase,
 } from '../lib/supabase';
+
+
+type LeafletModule =
+  typeof import('leaflet');
+
+
+type LeafletMap =
+  import('leaflet').Map;
+
+
+type LeafletLayerGroup =
+  import('leaflet').LayerGroup;
 
 
 type CampusLocation = {
@@ -53,46 +71,117 @@ type TreatMoment = {
 };
 
 
+const GMU_CENTER = {
+  latitude: 38.8304,
+  longitude: -77.307,
+};
+
+
 export default function CampusMapWebScreen() {
   const [
     locations,
     setLocations,
-  ] = useState<CampusLocation[]>([]);
+  ] =
+    useState<
+      CampusLocation[]
+    >([]);
+
 
   const [
     activity,
     setActivity,
-  ] = useState<Record<string, number>>({});
+  ] =
+    useState<
+      Record<string, number>
+    >({});
+
 
   const [
     moments,
     setMoments,
-  ] = useState<TreatMoment[]>([]);
+  ] =
+    useState<
+      TreatMoment[]
+    >([]);
+
 
   const [
     currentUserId,
     setCurrentUserId,
-  ] = useState<string | null>(null);
+  ] =
+    useState<
+      string | null
+    >(null);
+
 
   const [
     myLocationId,
     setMyLocationId,
-  ] = useState<string | null>(null);
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
+  const [
+    selectedLocation,
+    setSelectedLocation,
+  ] =
+    useState<
+      CampusLocation | null
+    >(null);
+
 
   const [
     loading,
     setLoading,
-  ] = useState(true);
+  ] =
+    useState(true);
+
 
   const [
     refreshing,
     setRefreshing,
-  ] = useState(false);
+  ] =
+    useState(false);
+
 
   const [
     checkingIn,
     setCheckingIn,
-  ] = useState<string | null>(null);
+  ] =
+    useState<
+      string | null
+    >(null);
+
+
+  const [
+    mapReady,
+    setMapReady,
+  ] =
+    useState(false);
+
+
+  const mapContainerRef =
+    useRef<any>(null);
+
+
+  const leafletModuleRef =
+    useRef<
+      LeafletModule | null
+    >(null);
+
+
+  const leafletMapRef =
+    useRef<
+      LeafletMap | null
+    >(null);
+
+
+  const markerLayerRef =
+    useRef<
+      LeafletLayerGroup | null
+    >(null);
 
 
   useFocusEffect(
@@ -102,14 +191,292 @@ export default function CampusMapWebScreen() {
   );
 
 
+  useEffect(() => {
+    if (
+      loading ||
+      typeof window === 'undefined' ||
+      !mapContainerRef.current ||
+      leafletMapRef.current
+    ) {
+      return;
+    }
+
+
+    let cancelled = false;
+
+
+    async function createMap() {
+      try {
+        const L =
+          await import('leaflet');
+
+
+        if (
+          cancelled ||
+          !mapContainerRef.current ||
+          leafletMapRef.current
+        ) {
+          return;
+        }
+
+
+        leafletModuleRef.current =
+          L;
+
+
+        const map =
+          L.map(
+            mapContainerRef.current,
+            {
+              zoomControl: true,
+              attributionControl: true,
+              minZoom: 14,
+              maxZoom: 19,
+            }
+          );
+
+
+        map.setView(
+          [
+            GMU_CENTER.latitude,
+            GMU_CENTER.longitude,
+          ],
+          16
+        );
+
+
+        L.tileLayer(
+          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          {
+            maxZoom: 19,
+
+            attribution:
+              '© OpenStreetMap contributors',
+          }
+        ).addTo(map);
+
+
+        const markerLayer =
+          L.layerGroup()
+            .addTo(map);
+
+
+        leafletMapRef.current =
+          map;
+
+
+        markerLayerRef.current =
+          markerLayer;
+
+
+        setMapReady(true);
+
+
+        window.setTimeout(
+          () => {
+            map.invalidateSize();
+          },
+          0
+        );
+      } catch (error) {
+        console.error(
+          'Could not initialize Leaflet map:',
+          error
+        );
+      }
+    }
+
+
+    void createMap();
+
+
+    return () => {
+      cancelled = true;
+
+
+      if (
+        leafletMapRef.current
+      ) {
+        leafletMapRef.current
+          .remove();
+
+
+        leafletMapRef.current =
+          null;
+      }
+
+
+      markerLayerRef.current =
+        null;
+
+
+      leafletModuleRef.current =
+        null;
+
+
+      setMapReady(false);
+    };
+  }, [
+    loading,
+  ]);
+
+
+  useEffect(() => {
+    if (
+      !mapReady ||
+      !leafletModuleRef.current ||
+      !leafletMapRef.current ||
+      !markerLayerRef.current
+    ) {
+      return;
+    }
+
+
+    const L =
+      leafletModuleRef.current;
+
+
+    const map =
+      leafletMapRef.current;
+
+
+    const markerLayer =
+      markerLayerRef.current;
+
+
+    markerLayer.clearLayers();
+
+
+    locations.forEach(
+      (location) => {
+        const count =
+          getActiveCount(
+            location.id
+          );
+
+
+        const checkedIn =
+          myLocationId ===
+          location.id;
+
+
+        const markerHtml =
+          `
+          <div class="campus-map-marker${
+            checkedIn
+              ? ' campus-map-marker--checked'
+              : ''
+          }">
+            <div class="campus-map-marker__top">
+              <span class="campus-map-marker__code">
+                ${escapeHtml(
+                  getLocationCode(
+                    location
+                  )
+                )}
+              </span>
+
+              <span class="campus-map-marker__count">
+                ${count}
+              </span>
+            </div>
+
+            <span class="campus-map-marker__label">
+              ${escapeHtml(
+                location.short_name
+              )}
+            </span>
+          </div>
+          `;
+
+
+        const icon =
+          L.divIcon({
+            className:
+              'campus-map-marker-wrapper',
+
+            html:
+              markerHtml,
+
+            iconSize:
+              [
+                88,
+                52,
+              ],
+
+            iconAnchor:
+              [
+                44,
+                52,
+              ],
+          });
+
+
+        const marker =
+          L.marker(
+            [
+              location.latitude,
+              location.longitude,
+            ],
+            {
+              icon,
+
+              keyboard: true,
+
+              title:
+                `${location.name}: ${count} active`,
+            }
+          );
+
+
+        marker.on(
+          'click',
+          () => {
+            setSelectedLocation(
+              location
+            );
+
+
+            map.flyTo(
+              [
+                location.latitude,
+                location.longitude,
+              ],
+              18,
+              {
+                duration: 0.6,
+              }
+            );
+          }
+        );
+
+
+        marker.addTo(
+          markerLayer
+        );
+      }
+    );
+  }, [
+    mapReady,
+    locations,
+    activity,
+    myLocationId,
+  ]);
+
+
   async function loadMapData() {
     try {
       const {
         data: {
           user,
         },
-        error: userError,
-      } = await supabase.auth.getUser();
+
+        error:
+          userError,
+      } =
+        await supabase
+          .auth
+          .getUser();
 
 
       if (userError) {
@@ -118,149 +485,199 @@ export default function CampusMapWebScreen() {
 
 
       if (!user) {
-        router.replace('/login');
+        router.replace(
+          '/login'
+        );
+
         return;
       }
 
 
-      setCurrentUserId(user.id);
+      setCurrentUserId(
+        user.id
+      );
 
 
       const {
-        data: locationData,
-        error: locationError,
-      } = await supabase
-        .from('campus_locations')
-        .select(
-          `
-          id,
-          campus_code,
-          name,
-          short_name,
-          category,
-          latitude,
-          longitude
-          `
-        )
-        .eq(
-          'campus_code',
-          'GMU_FAIRFAX'
-        )
-        .eq(
-          'is_active',
-          true
-        )
-        .order(
-          'name',
-          {
-            ascending: true,
-          }
-        );
+        data:
+          locationData,
+
+        error:
+          locationError,
+      } =
+        await supabase
+          .from(
+            'campus_locations'
+          )
+          .select(
+            `
+            id,
+            campus_code,
+            name,
+            short_name,
+            category,
+            latitude,
+            longitude
+            `
+          )
+          .eq(
+            'campus_code',
+            'GMU_FAIRFAX'
+          )
+          .eq(
+            'is_active',
+            true
+          )
+          .order(
+            'name',
+            {
+              ascending: true,
+            }
+          );
 
 
-      if (locationError) {
+      if (
+        locationError
+      ) {
         throw locationError;
       }
 
 
       const loadedLocations =
-        (locationData ?? []) as CampusLocation[];
+        (
+          locationData ??
+          []
+        ) as CampusLocation[];
 
 
       const {
-        data: activityData,
-        error: activityError,
-      } = await supabase.rpc(
-        'get_campus_activity'
-      );
+        data:
+          activityData,
+
+        error:
+          activityError,
+      } =
+        await supabase
+          .rpc(
+            'get_campus_activity'
+          );
 
 
-      if (activityError) {
+      if (
+        activityError
+      ) {
         throw activityError;
       }
 
 
       const activityMap:
-        Record<string, number> = {};
+        Record<
+          string,
+          number
+        > = {};
 
 
       (
-        (activityData ?? []) as ActivityRow[]
-      ).forEach((row) => {
-        activityMap[
-          row.location_id
-        ] = Number(
-          row.active_count
-        );
-      });
+        (
+          activityData ??
+          []
+        ) as ActivityRow[]
+      ).forEach(
+        (row) => {
+          activityMap[
+            row.location_id
+          ] =
+            Number(
+              row.active_count
+            );
+        }
+      );
 
 
       const {
-        data: myCheckin,
-        error: checkinError,
-      } = await supabase
-        .from('campus_checkins')
-        .select(
-          `
-          location_id,
-          started_at,
-          expires_at
-          `
-        )
-        .is(
-          'ended_at',
-          null
-        )
-        .gt(
-          'expires_at',
-          new Date().toISOString()
-        )
-        .order(
-          'started_at',
-          {
-            ascending: false,
-          }
-        )
-        .limit(1)
-        .maybeSingle();
+        data:
+          myCheckin,
+
+        error:
+          checkinError,
+      } =
+        await supabase
+          .from(
+            'campus_checkins'
+          )
+          .select(
+            `
+            location_id,
+            started_at,
+            expires_at
+            `
+          )
+          .is(
+            'ended_at',
+            null
+          )
+          .gt(
+            'expires_at',
+            new Date()
+              .toISOString()
+          )
+          .order(
+            'started_at',
+            {
+              ascending: false,
+            }
+          )
+          .limit(1)
+          .maybeSingle();
 
 
-      if (checkinError) {
+      if (
+        checkinError
+      ) {
         throw checkinError;
       }
 
 
       const {
-        data: rawMoments,
-        error: momentError,
-      } = await supabase
-        .from('treat_moments')
-        .select(
-          `
-          id,
-          user_id,
-          location_id,
-          image_path,
-          caption,
-          created_at
-          `
-        )
-        .order(
-          'created_at',
-          {
-            ascending: false,
-          }
-        )
-        .limit(6);
+        data:
+          rawMoments,
+
+        error:
+          momentError,
+      } =
+        await supabase
+          .from(
+            'treat_moments'
+          )
+          .select(
+            `
+            id,
+            user_id,
+            location_id,
+            image_path,
+            caption,
+            created_at
+            `
+          )
+          .order(
+            'created_at',
+            {
+              ascending: false,
+            }
+          )
+          .limit(6);
 
 
-      if (momentError) {
+      if (
+        momentError
+      ) {
         throw momentError;
       }
 
 
       const momentRows =
-        rawMoments ?? [];
+        rawMoments ??
+        [];
 
 
       const userIds =
@@ -275,61 +692,88 @@ export default function CampusMapWebScreen() {
 
 
       const usernameMap:
-        Record<string, string> = {};
+        Record<
+          string,
+          string
+        > = {};
 
 
-      if (userIds.length > 0) {
+      if (
+        userIds.length >
+        0
+      ) {
         const {
-          data: profileData,
-          error: profileError,
-        } = await supabase
-          .from('public_profiles')
-          .select(
-            `
-            user_id,
-            username
-            `
-          )
-          .in(
-            'user_id',
-            userIds
-          );
+          data:
+            profileData,
+
+          error:
+            profileError,
+        } =
+          await supabase
+            .from(
+              'public_profiles'
+            )
+            .select(
+              `
+              user_id,
+              username
+              `
+            )
+            .in(
+              'user_id',
+              userIds
+            );
 
 
-        if (profileError) {
+        if (
+          profileError
+        ) {
           throw profileError;
         }
 
 
         (
-          profileData ?? []
-        ).forEach((profile) => {
-          usernameMap[
-            profile.user_id
-          ] = profile.username;
-        });
+          profileData ??
+          []
+        ).forEach(
+          (profile) => {
+            usernameMap[
+              profile.user_id
+            ] =
+              profile.username ??
+              'Patriot';
+          }
+        );
       }
 
 
       const formattedMoments =
         await Promise.all(
           momentRows.map(
-            async (moment) => {
+            async (
+              moment
+            ) => {
               const {
-                data: signedData,
-                error: signedError,
-              } = await supabase
-                .storage
-                .from(
-                  'treat-moments'
-                )
-                .createSignedUrl(
-                  moment.image_path,
-                  3600
-                );
+                data:
+                  signedData,
+
+                error:
+                  signedError,
+              } =
+                await supabase
+                  .storage
+                  .from(
+                    'treat-moments'
+                  )
+                  .createSignedUrl(
+                    moment.image_path,
+                    3600
+                  );
 
 
-              if (signedError) {
+              if (
+                signedError
+              ) {
                 console.warn(
                   'Could not load TREAT image:',
                   signedError.message
@@ -360,9 +804,11 @@ export default function CampusMapWebScreen() {
         loadedLocations
       );
 
+
       setActivity(
         activityMap
       );
+
 
       setMyLocationId(
         myCheckin
@@ -370,10 +816,37 @@ export default function CampusMapWebScreen() {
           null
       );
 
+
       setMoments(
         formattedMoments
       );
-    } catch (error: any) {
+
+
+      if (
+        myCheckin
+          ?.location_id
+      ) {
+        const checkedLocation =
+          loadedLocations.find(
+            (location) =>
+              location.id ===
+              myCheckin.location_id
+          );
+
+
+        if (
+          checkedLocation
+        ) {
+          setSelectedLocation(
+            (current) =>
+              current ??
+              checkedLocation
+          );
+        }
+      }
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not load campus activity',
         error.message
@@ -393,7 +866,8 @@ export default function CampusMapWebScreen() {
 
 
   async function checkIn(
-    location: CampusLocation
+    location:
+      CampusLocation
   ) {
     try {
       setCheckingIn(
@@ -403,13 +877,15 @@ export default function CampusMapWebScreen() {
 
       const {
         error,
-      } = await supabase.rpc(
-        'set_campus_checkin',
-        {
-          p_location_id:
-            location.id,
-        }
-      );
+      } =
+        await supabase
+          .rpc(
+            'set_campus_checkin',
+            {
+              p_location_id:
+                location.id,
+            }
+          );
 
 
       if (error) {
@@ -417,8 +893,20 @@ export default function CampusMapWebScreen() {
       }
 
 
+      setSelectedLocation(
+        location
+      );
+
+
       await loadMapData();
-    } catch (error: any) {
+
+
+      focusLocation(
+        location
+      );
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not check in',
         error.message
@@ -438,9 +926,11 @@ export default function CampusMapWebScreen() {
 
       const {
         error,
-      } = await supabase.rpc(
-        'end_campus_checkin'
-      );
+      } =
+        await supabase
+          .rpc(
+            'end_campus_checkin'
+          );
 
 
       if (error) {
@@ -449,7 +939,9 @@ export default function CampusMapWebScreen() {
 
 
       await loadMapData();
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not end check-in',
         error.message
@@ -460,13 +952,57 @@ export default function CampusMapWebScreen() {
   }
 
 
+  function focusLocation(
+    location:
+      CampusLocation
+  ) {
+    setSelectedLocation(
+      location
+    );
+
+
+    leafletMapRef.current
+      ?.flyTo(
+        [
+          location.latitude,
+          location.longitude,
+        ],
+        18,
+        {
+          duration: 0.6,
+        }
+      );
+  }
+
+
+  function centerCampus() {
+    leafletMapRef.current
+      ?.flyTo(
+        [
+          GMU_CENTER.latitude,
+          GMU_CENTER.longitude,
+        ],
+        16,
+        {
+          duration: 0.6,
+        }
+      );
+
+
+    setSelectedLocation(
+      null
+    );
+  }
+
+
   function getActiveCount(
     locationId: string
   ) {
     return (
       activity[
         locationId
-      ] ?? 0
+      ] ??
+      0
     );
   }
 
@@ -484,7 +1020,9 @@ export default function CampusMapWebScreen() {
 
   function getTotalActive() {
     return Object
-      .values(activity)
+      .values(
+        activity
+      )
       .reduce(
         (
           total,
@@ -512,11 +1050,13 @@ export default function CampusMapWebScreen() {
 
 
   function getLocationCode(
-    location: CampusLocation
+    location:
+      CampusLocation
   ) {
     const source =
       location.short_name ||
       location.name;
+
 
     const words =
       source
@@ -525,7 +1065,8 @@ export default function CampusMapWebScreen() {
 
 
     if (
-      words.length > 1
+      words.length >
+      1
     ) {
       return words
         .map(
@@ -533,14 +1074,47 @@ export default function CampusMapWebScreen() {
             word.charAt(0)
         )
         .join('')
-        .slice(0, 3)
+        .slice(
+          0,
+          3
+        )
         .toUpperCase();
     }
 
 
     return source
-      .slice(0, 3)
+      .slice(
+        0,
+        3
+      )
       .toUpperCase();
+  }
+
+
+  function escapeHtml(
+    value: string
+  ) {
+    return value
+      .replace(
+        /&/g,
+        '&amp;'
+      )
+      .replace(
+        /</g,
+        '&lt;'
+      )
+      .replace(
+        />/g,
+        '&gt;'
+      )
+      .replace(
+        /"/g,
+        '&quot;'
+      )
+      .replace(
+        /'/g,
+        '&#039;'
+      );
   }
 
 
@@ -587,6 +1161,29 @@ export default function CampusMapWebScreen() {
     getTotalActive();
 
 
+  const selectedActive =
+    selectedLocation
+      ? getActiveCount(
+          selectedLocation.id
+        )
+      : 0;
+
+
+  const selectedTreats =
+    selectedLocation
+      ? getMomentCount(
+          selectedLocation.id
+        )
+      : 0;
+
+
+  const selectedIsMine =
+    selectedLocation
+      ? myLocationId ===
+        selectedLocation.id
+      : false;
+
+
   return (
     <ScrollView
       style={
@@ -627,10 +1224,10 @@ export default function CampusMapWebScreen() {
               styles.subtitle
             }
           >
-            See where students are
-            getting things done,
-            celebrate TREATs, and
-            stay motivated together.
+            Find productive areas
+            around campus, check in,
+            and see where students
+            are getting things done.
           </Text>
         </View>
 
@@ -698,13 +1295,348 @@ export default function CampusMapWebScreen() {
               styles.privacyText
             }
           >
-            Campus TREAT displays
+            Campus TREAT shows
             building-level aggregate
-            activity instead of exact
+            activity rather than exact
             student GPS locations.
           </Text>
         </View>
       </View>
+
+
+      <View
+        style={
+          styles.sectionHeader
+        }
+      >
+        <View>
+          <Text
+            style={
+              styles.sectionTitle
+            }
+          >
+            Live GMU Map
+          </Text>
+
+          <Text
+            style={
+              styles.sectionSubtitle
+            }
+          >
+            Select a marker to see
+            activity or check in.
+          </Text>
+        </View>
+
+
+        <View
+          style={
+            styles.mapActions
+          }
+        >
+          <TouchableOpacity
+            style={
+              styles.secondaryButton
+            }
+            onPress={
+              centerCampus
+            }
+          >
+            <Text
+              style={
+                styles.secondaryButtonText
+              }
+            >
+              Center Campus
+            </Text>
+          </TouchableOpacity>
+
+
+          <TouchableOpacity
+            style={
+              styles.refreshButton
+            }
+            onPress={
+              refresh
+            }
+            disabled={
+              refreshing
+            }
+          >
+            {refreshing ? (
+              <ActivityIndicator
+                size="small"
+                color="#006633"
+              />
+            ) : (
+              <Text
+                style={
+                  styles.refreshText
+                }
+              >
+                Refresh
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+
+      <View
+        style={
+          styles.mapCard
+        }
+      >
+        {createElement(
+          'div',
+          {
+            ref:
+              mapContainerRef,
+
+            className:
+              'campus-leaflet-map',
+
+            role:
+              'application',
+
+            'aria-label':
+              'Interactive George Mason University Fairfax campus activity map',
+          }
+        )}
+      </View>
+
+
+      <Text
+        style={
+          styles.mapNote
+        }
+      >
+        Building markers represent
+        approximate building centers.
+        Activity is shown only as
+        aggregate building-level counts.
+      </Text>
+
+
+      {selectedLocation && (
+        <View
+          style={
+            styles.selectedCard
+          }
+        >
+          <View
+            style={
+              styles.selectedHeader
+            }
+          >
+            <View
+              style={
+                styles.locationCode
+              }
+            >
+              <Text
+                style={
+                  styles.locationCodeText
+                }
+              >
+                {
+                  getLocationCode(
+                    selectedLocation
+                  )
+                }
+              </Text>
+            </View>
+
+
+            <View
+              style={
+                styles.selectedInfo
+              }
+            >
+              <Text
+                style={
+                  styles.selectedName
+                }
+              >
+                {
+                  selectedLocation.name
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.selectedCategory
+                }
+              >
+                {
+                  selectedLocation.category
+                }
+              </Text>
+            </View>
+
+
+            <TouchableOpacity
+              onPress={() =>
+                setSelectedLocation(
+                  null
+                )
+              }
+            >
+              <Text
+                style={
+                  styles.closeText
+                }
+              >
+                Close
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+
+          <View
+            style={
+              styles.selectedStats
+            }
+          >
+            <View
+              style={
+                styles.selectedStat
+              }
+            >
+              <Text
+                style={
+                  styles.selectedStatNumber
+                }
+              >
+                {
+                  selectedActive
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.selectedStatLabel
+                }
+              >
+                students active
+              </Text>
+            </View>
+
+
+            <View
+              style={
+                styles.statDivider
+              }
+            />
+
+
+            <View
+              style={
+                styles.selectedStat
+              }
+            >
+              <Text
+                style={
+                  styles.selectedStatNumber
+                }
+              >
+                {
+                  selectedTreats
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.selectedStatLabel
+                }
+              >
+                recent TREATs
+              </Text>
+            </View>
+          </View>
+
+
+          {selectedIsMine ? (
+            <View
+              style={
+                styles.checkedRow
+              }
+            >
+              <View
+                style={
+                  styles.checkedStatus
+                }
+              >
+                <Text
+                  style={
+                    styles.checkedStatusText
+                  }
+                >
+                  You are checked in here
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={
+                  styles.endButton
+                }
+                onPress={
+                  endCheckIn
+                }
+                disabled={
+                  checkingIn !==
+                  null
+                }
+              >
+                {checkingIn ===
+                'ending' ? (
+                  <ActivityIndicator
+                    color="#DC2626"
+                  />
+                ) : (
+                  <Text
+                    style={
+                      styles.endButtonText
+                    }
+                  >
+                    End Check-In
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={
+                styles.checkInButton
+              }
+              onPress={() =>
+                checkIn(
+                  selectedLocation
+                )
+              }
+              disabled={
+                checkingIn !==
+                null
+              }
+            >
+              {checkingIn ===
+              selectedLocation.id ? (
+                <ActivityIndicator
+                  color="#FFFFFF"
+                />
+              ) : (
+                <Text
+                  style={
+                    styles.checkInButtonText
+                  }
+                >
+                  Check In Here
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
 
       <View
@@ -726,38 +1658,10 @@ export default function CampusMapWebScreen() {
               styles.sectionSubtitle
             }
           >
-            Choose a study location
-            to check in.
+            Browse Campus TREAT
+            locations.
           </Text>
         </View>
-
-
-        <TouchableOpacity
-          style={
-            styles.refreshButton
-          }
-          onPress={
-            refresh
-          }
-          disabled={
-            refreshing
-          }
-        >
-          {refreshing ? (
-            <ActivityIndicator
-              size="small"
-              color="#006633"
-            />
-          ) : (
-            <Text
-              style={
-                styles.refreshText
-              }
-            >
-              Refresh
-            </Text>
-          )}
-        </TouchableOpacity>
       </View>
 
 
@@ -773,10 +1677,12 @@ export default function CampusMapWebScreen() {
                 location.id
               );
 
-            const momentCount =
+
+            const treatCount =
               getMomentCount(
                 location.id
               );
+
 
             const checkedIn =
               myLocationId ===
@@ -828,12 +1734,12 @@ export default function CampusMapWebScreen() {
                   {checkedIn && (
                     <View
                       style={
-                        styles.checkedInPill
+                        styles.checkedPill
                       }
                     >
                       <Text
                         style={
-                          styles.checkedInPillText
+                          styles.checkedPillText
                         }
                       >
                         CHECKED IN
@@ -913,7 +1819,7 @@ export default function CampusMapWebScreen() {
                       }
                     >
                       {
-                        momentCount
+                        treatCount
                       }
                     </Text>
 
@@ -928,67 +1834,24 @@ export default function CampusMapWebScreen() {
                 </View>
 
 
-                {checkedIn ? (
-                  <TouchableOpacity
+                <TouchableOpacity
+                  style={
+                    styles.viewMapButton
+                  }
+                  onPress={() =>
+                    focusLocation(
+                      location
+                    )
+                  }
+                >
+                  <Text
                     style={
-                      styles.endButton
-                    }
-                    onPress={
-                      endCheckIn
-                    }
-                    disabled={
-                      checkingIn !==
-                      null
+                      styles.viewMapText
                     }
                   >
-                    {checkingIn ===
-                    'ending' ? (
-                      <ActivityIndicator
-                        size="small"
-                        color="#DC2626"
-                      />
-                    ) : (
-                      <Text
-                        style={
-                          styles.endButtonText
-                        }
-                      >
-                        End Check-In
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={
-                      styles.checkInButton
-                    }
-                    onPress={() =>
-                      checkIn(
-                        location
-                      )
-                    }
-                    disabled={
-                      checkingIn !==
-                      null
-                    }
-                  >
-                    {checkingIn ===
-                    location.id ? (
-                      <ActivityIndicator
-                        size="small"
-                        color="#FFFFFF"
-                      />
-                    ) : (
-                      <Text
-                        style={
-                          styles.checkInButtonText
-                        }
-                      >
-                        Check In
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                )}
+                    View on Map
+                  </Text>
+                </TouchableOpacity>
               </View>
             );
           }
@@ -1042,25 +1905,20 @@ export default function CampusMapWebScreen() {
       </View>
 
 
-      {moments.length === 0 ? (
+      {moments.length ===
+      0 ? (
         <View
           style={
             styles.emptyMoments
           }
         >
-          <View
+          <Text
             style={
-              styles.emptyTreatMark
+              styles.emptyMark
             }
           >
-            <Text
-              style={
-                styles.emptyTreatMarkText
-              }
-            >
-              T
-            </Text>
-          </View>
+            T
+          </Text>
 
           <Text
             style={
@@ -1139,7 +1997,6 @@ export default function CampusMapWebScreen() {
                     }
                   </Text>
 
-
                   <Text
                     style={
                       styles.momentLocation
@@ -1152,7 +2009,6 @@ export default function CampusMapWebScreen() {
                     }
                   </Text>
 
-
                   <Text
                     style={
                       styles.momentCaption
@@ -1161,7 +2017,6 @@ export default function CampusMapWebScreen() {
                     {moment.caption ||
                       'TREAT earned!'}
                   </Text>
-
 
                   <Text
                     style={
@@ -1192,43 +2047,6 @@ export default function CampusMapWebScreen() {
           )}
         </View>
       )}
-
-
-      <View
-        style={
-          styles.prototypeNotice
-        }
-      >
-        <Text
-          style={
-            styles.prototypeNoticeLabel
-          }
-        >
-          MOBILE EXPERIENCE
-        </Text>
-
-        <Text
-          style={
-            styles.prototypeNoticeTitle
-          }
-        >
-          Full interactive campus map
-          available on mobile
-        </Text>
-
-        <Text
-          style={
-            styles.prototypeNoticeText
-          }
-        >
-          The browser prototype uses
-          this activity dashboard for
-          compatibility. The Android
-          and iOS version displays the
-          same live activity through
-          an interactive campus map.
-        </Text>
-      </View>
     </ScrollView>
   );
 }
@@ -1389,6 +2207,27 @@ const styles =
       fontSize: 13,
     },
 
+    mapActions: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+
+    secondaryButton: {
+      borderWidth: 1,
+      borderColor:
+        '#D1D5DB',
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+
+    secondaryButtonText: {
+      color: '#374151',
+      fontWeight: '700',
+    },
+
     refreshButton: {
       borderWidth: 1,
       borderColor:
@@ -1397,13 +2236,165 @@ const styles =
         '#FFFFFF',
       borderRadius: 12,
       paddingHorizontal: 18,
-      paddingVertical: 11,
-      minWidth: 100,
+      paddingVertical: 10,
+      minWidth: 90,
       alignItems: 'center',
     },
 
     refreshText: {
       color: '#006633',
+      fontWeight: '700',
+    },
+
+    mapCard: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 20,
+      padding: 8,
+      borderWidth: 1,
+      borderColor:
+        '#E5E7EB',
+    },
+
+    mapNote: {
+      color: '#6B7280',
+      fontSize: 11,
+      lineHeight: 17,
+      marginTop: 8,
+      marginBottom: 16,
+    },
+
+    selectedCard: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor:
+        '#006633',
+      padding: 20,
+      marginBottom: 26,
+    },
+
+    selectedHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    locationCode: {
+      minWidth: 54,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor:
+        '#006633',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 9,
+      marginRight: 13,
+    },
+
+    locationCodeText: {
+      color: '#FFFFFF',
+      fontWeight: '800',
+      fontSize: 12,
+    },
+
+    selectedInfo: {
+      flex: 1,
+    },
+
+    selectedName: {
+      color: '#111827',
+      fontSize: 20,
+      fontWeight: '800',
+    },
+
+    selectedCategory: {
+      color: '#6B7280',
+      marginTop: 3,
+      fontSize: 12,
+      textTransform:
+        'capitalize',
+    },
+
+    closeText: {
+      color: '#6B7280',
+      fontSize: 12,
+      fontWeight: '700',
+      padding: 6,
+    },
+
+    selectedStats: {
+      flexDirection: 'row',
+      backgroundColor:
+        '#F7F8FA',
+      borderRadius: 13,
+      paddingVertical: 13,
+      marginTop: 17,
+    },
+
+    selectedStat: {
+      flex: 1,
+      alignItems: 'center',
+    },
+
+    selectedStatNumber: {
+      color: '#006633',
+      fontSize: 24,
+      fontWeight: '800',
+    },
+
+    selectedStatLabel: {
+      color: '#6B7280',
+      fontSize: 11,
+      marginTop: 2,
+    },
+
+    checkedRow: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 14,
+    },
+
+    checkedStatus: {
+      flex: 1,
+      backgroundColor:
+        '#E7F3EB',
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+
+    checkedStatusText: {
+      color: '#006633',
+      fontWeight: '700',
+    },
+
+    checkInButton: {
+      backgroundColor:
+        '#006633',
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: 'center',
+      marginTop: 14,
+    },
+
+    checkInButtonText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+
+    endButton: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor:
+        '#DC2626',
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+
+    endButtonText: {
+      color: '#DC2626',
       fontWeight: '700',
     },
 
@@ -1471,7 +2462,7 @@ const styles =
       color: '#FFFFFF',
     },
 
-    checkedInPill: {
+    checkedPill: {
       backgroundColor:
         '#006633',
       borderRadius: 999,
@@ -1479,7 +2470,7 @@ const styles =
       paddingVertical: 5,
     },
 
-    checkedInPillText: {
+    checkedPillText: {
       color: '#FFFFFF',
       fontSize: 9,
       fontWeight: '800',
@@ -1534,32 +2525,18 @@ const styles =
         '#D1D5DB',
     },
 
-    checkInButton: {
-      backgroundColor:
+    viewMapButton: {
+      borderWidth: 1,
+      borderColor:
         '#006633',
       borderRadius: 12,
-      paddingVertical: 12,
+      paddingVertical: 11,
       alignItems: 'center',
-      marginTop: 16,
+      marginTop: 15,
     },
 
-    checkInButtonText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
-    },
-
-    endButton: {
-      borderColor:
-        '#DC2626',
-      borderWidth: 1,
-      borderRadius: 12,
-      paddingVertical: 12,
-      alignItems: 'center',
-      marginTop: 16,
-    },
-
-    endButtonText: {
-      color: '#DC2626',
+    viewMapText: {
+      color: '#006633',
       fontWeight: '700',
     },
 
@@ -1675,20 +2652,17 @@ const styles =
       marginBottom: 32,
     },
 
-    emptyTreatMark: {
+    emptyMark: {
       width: 52,
       height: 52,
       borderRadius: 26,
       backgroundColor:
         '#E7F3EB',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
-    emptyTreatMarkText: {
       color: '#006633',
       fontSize: 22,
       fontWeight: '800',
+      textAlign: 'center',
+      lineHeight: 52,
     },
 
     emptyTitle: {
@@ -1702,36 +2676,5 @@ const styles =
       color: '#6B7280',
       fontSize: 13,
       marginTop: 4,
-    },
-
-    prototypeNotice: {
-      backgroundColor:
-        '#FFF8E6',
-      borderRadius: 16,
-      padding: 18,
-      borderWidth: 1,
-      borderColor:
-        '#F1D795',
-    },
-
-    prototypeNoticeLabel: {
-      color: '#8A6500',
-      fontSize: 9,
-      fontWeight: '800',
-      letterSpacing: 1,
-      marginBottom: 5,
-    },
-
-    prototypeNoticeTitle: {
-      color: '#785600',
-      fontSize: 14,
-      fontWeight: '700',
-    },
-
-    prototypeNoticeText: {
-      color: '#6B5A2C',
-      fontSize: 12,
-      lineHeight: 19,
-      marginTop: 5,
     },
   });
