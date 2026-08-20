@@ -88,8 +88,7 @@ export default function RootLayout() {
 
 
     return () => {
-      subscription
-        .unsubscribe();
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -104,15 +103,6 @@ export default function RootLayout() {
       segments[0] ===
       'login';
 
-
-    /*
-      Every route except login
-      requires authentication.
-
-      This now protects:
-      - tabs
-      - treat-moment
-    */
 
     if (
       !session &&
@@ -175,6 +165,14 @@ export default function RootLayout() {
 
       <Stack.Screen
         name="treat-moment"
+        options={{
+          presentation:
+            'modal',
+        }}
+      />
+
+      <Stack.Screen
+        name="notifications"
         options={{
           presentation:
             'modal',
