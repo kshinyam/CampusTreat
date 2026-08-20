@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useState,
 } from 'react';
 
@@ -22,7 +23,9 @@ import {
   useFocusEffect,
 } from 'expo-router';
 
-import DateTimePicker, {
+import DateTimePicker from '@react-native-community/datetimepicker';
+
+import type {
   DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 
@@ -36,6 +39,15 @@ import {
   scheduleTestGoalReminderAsync,
   syncGoalDeadlineRemindersAsync,
 } from '../../lib/goal-reminders';
+
+import {
+  useAppTheme,
+} from '../../context/ThemeContext';
+
+import type {
+  AppTheme,
+  ThemePreference,
+} from '../../lib/theme';
 
 
 type Profile = {
@@ -72,7 +84,74 @@ type Profile = {
 };
 
 
+const THEME_OPTIONS: {
+  value:
+    ThemePreference;
+
+  label:
+    string;
+
+  description:
+    string;
+}[] = [
+  {
+    value:
+      'system',
+
+    label:
+      'System',
+
+    description:
+      'Follow your device or browser appearance.',
+  },
+
+  {
+    value:
+      'light',
+
+    label:
+      'Light',
+
+    description:
+      'Always use the light Campus TREAT theme.',
+  },
+
+  {
+    value:
+      'dark',
+
+    label:
+      'Dark',
+
+    description:
+      'Always use the dark Campus TREAT theme.',
+  },
+];
+
+
 export default function ProfileScreen() {
+  const {
+    theme,
+    isDark,
+    preference,
+    setThemePreference,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   const [
     profile,
     setProfile,
@@ -201,6 +280,7 @@ export default function ProfileScreen() {
         router.replace(
           '/login'
         );
+
 
         return;
       }
@@ -352,7 +432,7 @@ export default function ProfileScreen() {
         setUsernameDraft(
           createdProfile
             .username ??
-            ''
+          ''
         );
 
 
@@ -559,6 +639,7 @@ export default function ProfileScreen() {
         validationError
       );
 
+
       return;
     }
 
@@ -574,6 +655,7 @@ export default function ProfileScreen() {
       setEditingUsername(
         false
       );
+
 
       return;
     }
@@ -617,6 +699,7 @@ export default function ProfileScreen() {
 
             `@${newUsername} is already taken.`
           );
+
 
           return;
         }
@@ -697,6 +780,7 @@ export default function ProfileScreen() {
     return date
       .toLocaleTimeString(
         'en-US',
+
         {
           hour:
             'numeric',
@@ -757,6 +841,7 @@ export default function ProfileScreen() {
             'Enable notifications for Campus TREAT in your phone settings to use deadline reminders.'
           );
 
+
           return;
         }
       }
@@ -809,7 +894,7 @@ export default function ProfileScreen() {
 
 
         Alert.alert(
-          'Deadline reminders enabled 🔔',
+          'Deadline reminders enabled',
 
           result.scheduled ===
           0
@@ -1022,12 +1107,13 @@ export default function ProfileScreen() {
           'Enable notifications for Campus TREAT in your phone settings first.'
         );
 
+
         return;
       }
 
 
       Alert.alert(
-        'Test scheduled 🔔',
+        'Test scheduled',
 
         'A Campus TREAT notification should appear in about 5 seconds.'
       );
@@ -1129,7 +1215,9 @@ export default function ProfileScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -1198,6 +1286,12 @@ export default function ProfileScreen() {
           onRefresh={
             refreshProfile
           }
+          tintColor={
+            theme.colors.primary
+          }
+          colors={[
+            theme.colors.primary,
+          ]}
         />
       }
     >
@@ -1265,12 +1359,129 @@ export default function ProfileScreen() {
               styles.university
             }
           >
-            🎓{' '}
             {
               profile.university
             }
           </Text>
         </View>
+      </View>
+
+
+      <View
+        style={
+          styles.section
+        }
+      >
+        <Text
+          style={
+            styles.sectionTitle
+          }
+        >
+          Appearance
+        </Text>
+
+
+        <View
+          style={
+            styles.card
+          }
+        >
+          {THEME_OPTIONS.map(
+            (
+              option,
+              index
+            ) => {
+              const selected =
+                preference ===
+                option.value;
+
+
+              return (
+                <TouchableOpacity
+                  key={
+                    option.value
+                  }
+                  style={[
+                    styles.themeRow,
+
+                    index >
+                      0 &&
+                      styles.themeRowBorder,
+
+                    selected &&
+                      styles.themeRowSelected,
+                  ]}
+                  onPress={() =>
+                    void setThemePreference(
+                      option.value
+                    )
+                  }
+                  accessibilityRole="radio"
+                  accessibilityState={{
+                    checked:
+                      selected,
+                  }}
+                >
+                  <View
+                    style={
+                      styles.themeTextArea
+                    }
+                  >
+                    <Text
+                      style={
+                        styles.themeLabel
+                      }
+                    >
+                      {
+                        option.label
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.themeDescription
+                      }
+                    >
+                      {
+                        option.description
+                      }
+                    </Text>
+                  </View>
+
+
+                  <View
+                    style={[
+                      styles.themeRadio,
+
+                      selected &&
+                        styles.themeRadioSelected,
+                    ]}
+                  >
+                    {selected && (
+                      <View
+                        style={
+                          styles.themeRadioDot
+                        }
+                      />
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            }
+          )}
+        </View>
+
+
+        <Text
+          style={
+            styles.appearanceNote
+          }
+        >
+          Current appearance:{' '}
+          {isDark
+            ? 'Dark'
+            : 'Light'}
+        </Text>
       </View>
 
 
@@ -1322,7 +1533,9 @@ export default function ProfileScreen() {
                   20
                 }
                 placeholder="Patriot123"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={
+                  theme.colors.textMuted
+                }
               />
 
 
@@ -1331,7 +1544,7 @@ export default function ProfileScreen() {
                   styles.usernameHelp
                 }
               >
-                3–20 characters.
+                3-20 characters.
                 Letters, numbers,
                 and underscores only.
               </Text>
@@ -1377,7 +1590,10 @@ export default function ProfileScreen() {
                   {savingUsername ? (
                     <ActivityIndicator
                       size="small"
-                      color="#FFFFFF"
+                      color={
+                        theme.colors
+                          .primaryText
+                      }
                     />
                   ) : (
                     <Text
@@ -1456,7 +1672,7 @@ export default function ProfileScreen() {
               styles.privateNotice
             }
           >
-            🔒 Your email is private
+            Your email is private
             and is not displayed in
             the social feed.
           </Text>
@@ -1490,10 +1706,10 @@ export default function ProfileScreen() {
           >
             <Text
               style={
-                styles.statEmoji
+                styles.statTag
               }
             >
-              🔥
+              STREAK
             </Text>
 
             <Text
@@ -1524,10 +1740,10 @@ export default function ProfileScreen() {
           >
             <Text
               style={
-                styles.statEmoji
+                styles.statTag
               }
             >
-              🏆
+              BEST
             </Text>
 
             <Text
@@ -1558,10 +1774,10 @@ export default function ProfileScreen() {
           >
             <Text
               style={
-                styles.statEmoji
+                styles.statTag
               }
             >
-              🎁
+              TREAT
             </Text>
 
             <Text
@@ -1621,7 +1837,7 @@ export default function ProfileScreen() {
                   styles.reminderTitle
                 }
               >
-                🔔 Goal reminders
+                Goal reminders
               </Text>
 
               <Text
@@ -1638,7 +1854,9 @@ export default function ProfileScreen() {
 
             {savingReminders ? (
               <ActivityIndicator
-                color="#006633"
+                color={
+                  theme.colors.primary
+                }
               />
             ) : (
               <Switch
@@ -1649,6 +1867,15 @@ export default function ProfileScreen() {
                 onValueChange={
                   toggleDeadlineReminders
                 }
+                trackColor={{
+                  false:
+                    theme.colors
+                      .borderStrong,
+
+                  true:
+                    theme.colors
+                      .primary,
+                }}
               />
             )}
           </View>
@@ -1685,7 +1912,6 @@ export default function ProfileScreen() {
                 styles.timeButtonText
               }
             >
-              🕘{' '}
               {
                 formatReminderTime(
                   reminderHour,
@@ -1724,8 +1950,14 @@ export default function ProfileScreen() {
                 onChange={
                   changeReminderTime
                 }
-                themeVariant="light"
-                textColor="#111827"
+                themeVariant={
+                  isDark
+                    ? 'dark'
+                    : 'light'
+                }
+                textColor={
+                  theme.colors.text
+                }
               />
             </View>
           )}
@@ -1745,7 +1977,10 @@ export default function ProfileScreen() {
             >
               {savingReminders ? (
                 <ActivityIndicator
-                  color="#FFFFFF"
+                  color={
+                    theme.colors
+                      .primaryText
+                  }
                 />
               ) : (
                 <Text
@@ -1790,7 +2025,9 @@ export default function ProfileScreen() {
           >
             {testingReminder ? (
               <ActivityIndicator
-                color="#006633"
+                color={
+                  theme.colors.primary
+                }
               />
             ) : (
               <Text
@@ -1836,7 +2073,7 @@ export default function ProfileScreen() {
                 styles.menuTitle
               }
             >
-              🔔 Notifications
+              Notifications
             </Text>
 
             <Text
@@ -1854,7 +2091,7 @@ export default function ProfileScreen() {
               styles.chevron
             }
           >
-            ›
+            &gt;
           </Text>
         </TouchableOpacity>
 
@@ -1875,7 +2112,7 @@ export default function ProfileScreen() {
                 styles.menuTitle
               }
             >
-              👥 Friends
+              Friends
             </Text>
 
             <Text
@@ -1893,7 +2130,7 @@ export default function ProfileScreen() {
               styles.chevron
             }
           >
-            ›
+            &gt;
           </Text>
         </TouchableOpacity>
       </View>
@@ -1909,7 +2146,7 @@ export default function ProfileScreen() {
             styles.privacyTitle
           }
         >
-          🔒 Campus Privacy
+          Campus Privacy
         </Text>
 
         <Text
@@ -1941,7 +2178,9 @@ export default function ProfileScreen() {
       >
         {signingOut ? (
           <ActivityIndicator
-            color="#DC2626"
+            color={
+              theme.colors.danger
+            }
           />
         ) : (
           <Text
@@ -1960,20 +2199,24 @@ export default function ProfileScreen() {
           styles.versionText
         }
       >
-        Campus TREAT · GMU
+        Campus TREAT - GMU
       </Text>
     </ScrollView>
   );
 }
 
 
-const styles =
-  StyleSheet.create({
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
       flex: 1,
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
 
 
@@ -1996,7 +2239,8 @@ const styles =
         'center',
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
 
       padding: 24,
     },
@@ -2004,7 +2248,8 @@ const styles =
 
     loadingText: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       marginTop: 12,
     },
@@ -2012,7 +2257,7 @@ const styles =
 
     errorTitle: {
       color:
-        '#111827',
+        theme.colors.text,
 
       fontSize: 20,
 
@@ -2023,7 +2268,7 @@ const styles =
 
     retryButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
       borderRadius: 12,
 
@@ -2037,7 +2282,8 @@ const styles =
 
     retryButtonText: {
       color:
-        '#FFFFFF',
+        theme.colors
+          .primaryText,
 
       fontWeight:
         '700',
@@ -2051,13 +2297,14 @@ const styles =
         '700',
 
       color:
-        '#111827',
+        theme.colors.text,
     },
 
 
     subtitle: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       marginTop: 5,
 
@@ -2067,7 +2314,7 @@ const styles =
 
     identityCard: {
       backgroundColor:
-        '#006633',
+        theme.colors.hero,
 
       borderRadius: 20,
 
@@ -2080,6 +2327,15 @@ const styles =
         'center',
 
       marginBottom: 28,
+
+      borderWidth:
+        theme.mode ===
+        'dark'
+          ? 1
+          : 0,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
@@ -2091,7 +2347,7 @@ const styles =
       borderRadius: 31,
 
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
       alignItems:
         'center',
@@ -2105,7 +2361,7 @@ const styles =
 
     avatarText: {
       color:
-        '#006633',
+        theme.colors.primary,
 
       fontSize: 25,
 
@@ -2121,7 +2377,7 @@ const styles =
 
     displayUsername: {
       color:
-        '#FFFFFF',
+        theme.colors.heroText,
 
       fontSize: 21,
 
@@ -2132,7 +2388,8 @@ const styles =
 
     university: {
       color:
-        '#D9EFE1',
+        theme.colors
+          .heroSubtext,
 
       marginTop: 4,
 
@@ -2152,7 +2409,7 @@ const styles =
         '700',
 
       color:
-        '#111827',
+        theme.colors.text,
 
       marginBottom: 11,
     },
@@ -2160,17 +2417,141 @@ const styles =
 
     card: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
       borderRadius: 17,
 
       padding: 17,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
+    },
+
+
+    themeRow: {
+      minHeight: 66,
+
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'space-between',
+
+      paddingVertical: 11,
+
+      paddingHorizontal: 4,
+
+      borderRadius: 12,
+    },
+
+
+    themeRowBorder: {
+      borderTopWidth: 1,
+
+      borderTopColor:
+        theme.colors.border,
+    },
+
+
+    themeRowSelected: {
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      paddingHorizontal: 12,
+    },
+
+
+    themeTextArea: {
+      flex: 1,
+
+      paddingRight: 16,
+    },
+
+
+    themeLabel: {
+      color:
+        theme.colors.text,
+
+      fontSize: 15,
+
+      fontWeight:
+        '700',
+    },
+
+
+    themeDescription: {
+      color:
+        theme.colors
+          .textMuted,
+
+      fontSize: 12,
+
+      lineHeight: 17,
+
+      marginTop: 3,
+    },
+
+
+    themeRadio: {
+      width: 22,
+
+      height: 22,
+
+      borderRadius: 11,
+
+      borderWidth: 2,
+
+      borderColor:
+        theme.colors
+          .borderStrong,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+    },
+
+
+    themeRadioSelected: {
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    themeRadioDot: {
+      width: 10,
+
+      height: 10,
+
+      borderRadius: 5,
+
+      backgroundColor:
+        theme.colors.primary,
+    },
+
+
+    appearanceNote: {
+      color:
+        theme.colors
+          .textMuted,
+
+      fontSize: 11,
+
+      marginTop: 8,
     },
 
 
     fieldLabel: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 12,
 
@@ -2195,7 +2576,7 @@ const styles =
 
     fieldValue: {
       color:
-        '#111827',
+        theme.colors.text,
 
       fontSize: 16,
 
@@ -2206,7 +2587,7 @@ const styles =
 
     editText: {
       color:
-        '#006633',
+        theme.colors.primary,
 
       fontWeight:
         '700',
@@ -2219,7 +2600,7 @@ const styles =
       height: 1,
 
       backgroundColor:
-        '#E5E7EB',
+        theme.colors.border,
 
       marginVertical: 16,
     },
@@ -2229,7 +2610,8 @@ const styles =
       borderWidth: 1,
 
       borderColor:
-        '#D1D5DB',
+        theme.colors
+          .borderStrong,
 
       borderRadius: 12,
 
@@ -2240,16 +2622,18 @@ const styles =
       fontSize: 16,
 
       color:
-        '#111827',
+        theme.colors.text,
 
       backgroundColor:
-        '#F9FAFB',
+        theme.colors
+          .inputBackground,
     },
 
 
     usernameHelp: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 12,
 
@@ -2273,7 +2657,8 @@ const styles =
       borderWidth: 1,
 
       borderColor:
-        '#D1D5DB',
+        theme.colors
+          .borderStrong,
 
       borderRadius: 11,
 
@@ -2286,7 +2671,8 @@ const styles =
 
     cancelButtonText: {
       color:
-        '#374151',
+        theme.colors
+          .textSecondary,
 
       fontWeight:
         '600',
@@ -2297,7 +2683,7 @@ const styles =
       flex: 1,
 
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
       borderRadius: 11,
 
@@ -2310,7 +2696,8 @@ const styles =
 
     saveButtonText: {
       color:
-        '#FFFFFF',
+        theme.colors
+          .primaryText,
 
       fontWeight:
         '700',
@@ -2319,7 +2706,8 @@ const styles =
 
     privateNotice: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 11,
 
@@ -2341,7 +2729,7 @@ const styles =
       flex: 1,
 
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
       borderRadius: 16,
 
@@ -2349,30 +2737,55 @@ const styles =
 
       alignItems:
         'center',
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
-    statEmoji: {
-      fontSize: 22,
+    statTag: {
+      color:
+        theme.colors
+          .primarySoftText,
+
+      backgroundColor:
+        theme.colors
+          .primarySoft,
+
+      borderRadius: 999,
+
+      paddingHorizontal: 7,
+
+      paddingVertical: 3,
+
+      fontSize: 8,
+
+      fontWeight:
+        '800',
+
+      letterSpacing: 0.5,
     },
 
 
     statNumber: {
       color:
-        '#006633',
+        theme.colors.primary,
 
       fontSize: 25,
 
       fontWeight:
         '700',
 
-      marginTop: 4,
+      marginTop: 6,
     },
 
 
     statLabel: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       textAlign:
         'center',
@@ -2406,7 +2819,7 @@ const styles =
 
     reminderTitle: {
       color:
-        '#111827',
+        theme.colors.text,
 
       fontWeight:
         '700',
@@ -2417,7 +2830,8 @@ const styles =
 
     reminderDescription: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 12,
 
@@ -2431,7 +2845,7 @@ const styles =
       borderWidth: 1,
 
       borderColor:
-        '#E5E7EB',
+        theme.colors.border,
 
       borderRadius: 12,
 
@@ -2447,12 +2861,16 @@ const styles =
 
       justifyContent:
         'space-between',
+
+      backgroundColor:
+        theme.colors
+          .surfaceSecondary,
     },
 
 
     timeButtonText: {
       color:
-        '#111827',
+        theme.colors.text,
 
       fontWeight:
         '600',
@@ -2463,7 +2881,7 @@ const styles =
 
     timePickerContainer: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
       borderRadius: 12,
 
@@ -2476,7 +2894,7 @@ const styles =
 
     saveReminderButton: {
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
       borderRadius: 11,
 
@@ -2491,7 +2909,8 @@ const styles =
 
     saveReminderButtonText: {
       color:
-        '#FFFFFF',
+        theme.colors
+          .primaryText,
 
       fontWeight:
         '700',
@@ -2500,7 +2919,8 @@ const styles =
 
     reminderExample: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 11,
 
@@ -2514,7 +2934,7 @@ const styles =
       borderWidth: 1,
 
       borderColor:
-        '#006633',
+        theme.colors.primary,
 
       borderRadius: 11,
 
@@ -2529,7 +2949,7 @@ const styles =
 
     testReminderText: {
       color:
-        '#006633',
+        theme.colors.primary,
 
       fontWeight:
         '700',
@@ -2540,7 +2960,7 @@ const styles =
 
     menuCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
       borderRadius: 15,
 
@@ -2556,12 +2976,17 @@ const styles =
 
       alignItems:
         'center',
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
     menuTitle: {
       color:
-        '#111827',
+        theme.colors.text,
 
       fontWeight:
         '700',
@@ -2572,7 +2997,8 @@ const styles =
 
     menuSubtitle: {
       color:
-        '#6B7280',
+        theme.colors
+          .textMuted,
 
       fontSize: 12,
 
@@ -2582,9 +3008,10 @@ const styles =
 
     chevron: {
       color:
-        '#9CA3AF',
+        theme.colors
+          .textMuted,
 
-      fontSize: 28,
+      fontSize: 22,
 
       marginLeft: 10,
     },
@@ -2592,19 +3019,27 @@ const styles =
 
     privacyCard: {
       backgroundColor:
-        '#E7F3EB',
+        theme.colors
+          .primarySoft,
 
       borderRadius: 17,
 
       padding: 17,
 
       marginBottom: 24,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors
+          .primarySoftText,
     },
 
 
     privacyTitle: {
       color:
-        '#006633',
+        theme.colors
+          .primarySoftText,
 
       fontWeight:
         '700',
@@ -2615,7 +3050,8 @@ const styles =
 
     privacyText: {
       color:
-        '#374151',
+        theme.colors
+          .textSecondary,
 
       fontSize: 13,
 
@@ -2627,7 +3063,7 @@ const styles =
       borderWidth: 1,
 
       borderColor:
-        '#DC2626',
+        theme.colors.danger,
 
       borderRadius: 14,
 
@@ -2640,7 +3076,7 @@ const styles =
 
     signOutText: {
       color:
-        '#DC2626',
+        theme.colors.danger,
 
       fontWeight:
         '700',
@@ -2651,7 +3087,8 @@ const styles =
 
     versionText: {
       color:
-        '#9CA3AF',
+        theme.colors
+          .textMuted,
 
       fontSize: 11,
 
@@ -2661,3 +3098,4 @@ const styles =
       marginTop: 20,
     },
   });
+}

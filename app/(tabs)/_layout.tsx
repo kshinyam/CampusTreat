@@ -1,75 +1,215 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import {
+  Tabs,
+} from 'expo-router';
+
+import {
+  Ionicons,
+} from '@expo/vector-icons';
+
+import {
+  useAppTheme,
+} from '../../context/ThemeContext';
+
 
 export default function TabLayout() {
+  const {
+    theme,
+  } =
+    useAppTheme();
+
+
   return (
     <Tabs
       screenOptions={{
-        headerShown: false,
+        headerShown:
+          false,
 
-        tabBarActiveTintColor: '#006633',
-        tabBarInactiveTintColor: '#6B7280',
+        tabBarActiveTintColor:
+          theme.colors.primary,
+
+        tabBarInactiveTintColor:
+          theme.colors.textMuted,
 
         tabBarStyle: {
-          height: 70,
-          paddingTop: 8,
-          paddingBottom: 8,
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#E5E7EB',
+          backgroundColor:
+            theme.colors.tabBar,
+
+          borderTopColor:
+            theme.colors.border,
+
+          borderTopWidth:
+            1,
+
+          height:
+            64,
+
+          paddingTop:
+            6,
+
+          paddingBottom:
+            7,
         },
 
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize:
+            11,
+
+          fontWeight:
+            '600',
+        },
+
+        sceneStyle: {
+          backgroundColor:
+            theme.colors.background,
         },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Today',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+          title:
+            'Today',
+
+          tabBarIcon:
+            ({
+              color,
+              size,
+              focused,
+            }) => (
+              <Ionicons
+                name={
+                  focused
+                    ? 'today'
+                    : 'today-outline'
+                }
+                size={
+                  size
+                }
+                color={
+                  color
+                }
+              />
+            ),
         }}
       />
+
 
       <Tabs.Screen
         name="goals"
         options={{
-          title: 'Goals',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="flag-outline" size={size} color={color} />
-          ),
+          title:
+            'Goals',
+
+          tabBarIcon:
+            ({
+              color,
+              size,
+              focused,
+            }) => (
+              <Ionicons
+                name={
+                  focused
+                    ? 'checkmark-circle'
+                    : 'checkmark-circle-outline'
+                }
+                size={
+                  size
+                }
+                color={
+                  color
+                }
+              />
+            ),
         }}
       />
+
 
       <Tabs.Screen
         name="map"
         options={{
-          title: 'GMU Map',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map-outline" size={size} color={color} />
-          ),
+          title:
+            'GMU Map',
+
+          tabBarIcon:
+            ({
+              color,
+              size,
+              focused,
+            }) => (
+              <Ionicons
+                name={
+                  focused
+                    ? 'map'
+                    : 'map-outline'
+                }
+                size={
+                  size
+                }
+                color={
+                  color
+                }
+              />
+            ),
         }}
       />
+
 
       <Tabs.Screen
         name="friends"
         options={{
-          title: 'Friends',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people-outline" size={size} color={color} />
-          ),
+          title:
+            'Friends',
+
+          tabBarIcon:
+            ({
+              color,
+              size,
+              focused,
+            }) => (
+              <Ionicons
+                name={
+                  focused
+                    ? 'people'
+                    : 'people-outline'
+                }
+                size={
+                  size
+                }
+                color={
+                  color
+                }
+              />
+            ),
         }}
       />
+
 
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
-          ),
+          title:
+            'Profile',
+
+          tabBarIcon:
+            ({
+              color,
+              size,
+              focused,
+            }) => (
+              <Ionicons
+                name={
+                  focused
+                    ? 'person'
+                    : 'person-outline'
+                }
+                size={
+                  size
+                }
+                color={
+                  color
+                }
+              />
+            ),
         }}
       />
     </Tabs>

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 
@@ -15,6 +16,10 @@ import {
   useSegments,
 } from 'expo-router';
 
+import {
+  StatusBar,
+} from 'expo-status-bar';
+
 import type {
   Session,
 } from '@supabase/supabase-js';
@@ -23,8 +28,26 @@ import {
   supabase,
 } from '../lib/supabase';
 
+import {
+  ThemeProvider,
+  useAppTheme,
+} from '../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../lib/theme';
+
 
 export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootLayoutContent />
+    </ThemeProvider>
+  );
+}
+
+
+function RootLayoutContent() {
   const [
     session,
     setSession,
@@ -49,6 +72,26 @@ export default function RootLayout() {
     useSegments();
 
 
+  const {
+    theme,
+    isDark,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(
+          theme
+        ),
+
+      [
+        theme,
+      ]
+    );
+
+
   useEffect(() => {
     supabase
       .auth
@@ -60,6 +103,7 @@ export default function RootLayout() {
           setSession(
             data.session
           );
+
 
           setLoading(
             false
@@ -88,13 +132,16 @@ export default function RootLayout() {
 
 
     return () => {
-      subscription.unsubscribe();
+      subscription
+        .unsubscribe();
     };
   }, []);
 
 
   useEffect(() => {
-    if (loading) {
+    if (
+      loading
+    ) {
       return;
     }
 
@@ -111,6 +158,7 @@ export default function RootLayout() {
       router.replace(
         '/login'
       );
+
 
       return;
     }
@@ -132,59 +180,92 @@ export default function RootLayout() {
   ]);
 
 
-  if (loading) {
+  if (
+    loading
+  ) {
     return (
-      <View
-        style={
-          styles.loading
-        }
-      >
-        <ActivityIndicator
-          size="large"
-          color="#006633"
+      <>
+        <StatusBar
+          style={
+            isDark
+              ? 'light'
+              : 'dark'
+          }
         />
-      </View>
+
+        <View
+          style={
+            styles.loading
+          }
+        >
+          <ActivityIndicator
+            size="large"
+            color={
+              theme.colors.primary
+            }
+          />
+        </View>
+      </>
     );
   }
 
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown:
-          false,
-      }}
-    >
-      <Stack.Screen
-        name="login"
+    <>
+      <StatusBar
+        style={
+          isDark
+            ? 'light'
+            : 'dark'
+        }
       />
 
-      <Stack.Screen
-        name="(tabs)"
-      />
+      <Stack
+        screenOptions={{
+          headerShown:
+            false,
 
-      <Stack.Screen
-        name="treat-moment"
-        options={{
-          presentation:
-            'modal',
+          contentStyle: {
+            backgroundColor:
+              theme.colors
+                .background,
+          },
         }}
-      />
+      >
+        <Stack.Screen
+          name="login"
+        />
 
-      <Stack.Screen
-        name="notifications"
-        options={{
-          presentation:
-            'modal',
-        }}
-      />
-    </Stack>
+        <Stack.Screen
+          name="(tabs)"
+        />
+
+        <Stack.Screen
+          name="treat-moment"
+          options={{
+            presentation:
+              'modal',
+          }}
+        />
+
+        <Stack.Screen
+          name="notifications"
+          options={{
+            presentation:
+              'modal',
+          }}
+        />
+      </Stack>
+    </>
   );
 }
 
 
-const styles =
-  StyleSheet.create({
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     loading: {
       flex: 1,
 
@@ -195,6 +276,8 @@ const styles =
         'center',
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors
+          .background,
     },
   });
+}
