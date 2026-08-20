@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useRef,
   useState,
 } from 'react';
 
@@ -22,6 +23,9 @@ import {
 
 import MapView, {
   Marker,
+} from 'react-native-maps';
+
+import type {
   Region,
 } from 'react-native-maps';
 
@@ -281,20 +285,246 @@ export default function CampusMapScreen() {
     useState(0);
 
 
+  const realtimeRefreshTimer =
+    useRef<
+      ReturnType<
+        typeof setTimeout
+      > | null
+    >(null);
+
+
   useFocusEffect(
     useCallback(() => {
+      let active =
+        true;
+
+
+      let campusChannel:
+        ReturnType<
+          typeof supabase.channel
+        > | null =
+        null;
+
+
+      let notificationChannel:
+        ReturnType<
+          typeof supabase.channel
+        > | null =
+        null;
+
+
       loadMapData();
+
+
+      async function connectRealtime() {
+        try {
+          const {
+            data: {
+              user,
+            },
+
+            error:
+              userError,
+          } =
+            await supabase
+              .auth
+              .getUser();
+
+
+          if (
+            userError ||
+            !user ||
+            !active
+          ) {
+            return;
+          }
+
+
+          /*
+            Use the authenticated session
+            for private Realtime channels.
+          */
+
+          await supabase
+            .realtime
+            .setAuth();
+
+
+          if (!active) {
+            return;
+          }
+
+
+          campusChannel =
+            supabase
+              .channel(
+                'campus:GMU_FAIRFAX',
+                {
+                  config: {
+                    private:
+                      true,
+                  },
+                }
+              )
+              .on(
+                'broadcast',
+                {
+                  event:
+                    'refresh',
+                },
+                () => {
+                  scheduleRealtimeRefresh();
+                }
+              )
+              .subscribe(
+                (
+                  status,
+                  error
+                ) => {
+                  if (
+                    status ===
+                      'CHANNEL_ERROR' ||
+                    status ===
+                      'TIMED_OUT'
+                  ) {
+                    console.warn(
+                      'Campus Realtime:',
+                      status,
+                      error
+                    );
+                  }
+                }
+              );
+
+
+          notificationChannel =
+            supabase
+              .channel(
+                `user:${user.id}:notifications`,
+                {
+                  config: {
+                    private:
+                      true,
+                  },
+                }
+              )
+              .on(
+                'broadcast',
+                {
+                  event:
+                    'refresh',
+                },
+                () => {
+                  scheduleRealtimeRefresh();
+                }
+              )
+              .subscribe(
+                (
+                  status,
+                  error
+                ) => {
+                  if (
+                    status ===
+                      'CHANNEL_ERROR' ||
+                    status ===
+                      'TIMED_OUT'
+                  ) {
+                    console.warn(
+                      'Notification Realtime:',
+                      status,
+                      error
+                    );
+                  }
+                }
+              );
+        } catch (
+          error
+        ) {
+          console.warn(
+            'Could not connect Realtime:',
+            error
+          );
+        }
+      }
+
+
+      connectRealtime();
+
+
+      return () => {
+        active =
+          false;
+
+
+        if (
+          realtimeRefreshTimer.current
+        ) {
+          clearTimeout(
+            realtimeRefreshTimer.current
+          );
+
+          realtimeRefreshTimer.current =
+            null;
+        }
+
+
+        if (
+          campusChannel
+        ) {
+          supabase
+            .removeChannel(
+              campusChannel
+            );
+        }
+
+
+        if (
+          notificationChannel
+        ) {
+          supabase
+            .removeChannel(
+              notificationChannel
+            );
+        }
+      };
     }, [])
   );
+
+
+  function scheduleRealtimeRefresh() {
+    if (
+      realtimeRefreshTimer.current
+    ) {
+      clearTimeout(
+        realtimeRefreshTimer.current
+      );
+    }
+
+
+    realtimeRefreshTimer.current =
+      setTimeout(
+        () => {
+          loadMapData();
+        },
+
+        350
+      );
+  }
 
 
   async function loadMapData() {
     try {
       const {
-        data: { user },
-        error: userError,
+        data: {
+          user,
+        },
+
+        error:
+          userError,
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
 
       if (userError) {
@@ -336,9 +566,11 @@ export default function CampusMapScreen() {
           .select(
             'id',
             {
-              count: 'exact',
+              count:
+                'exact',
 
-              head: true,
+              head:
+                true,
             }
           )
           .eq(
@@ -347,7 +579,9 @@ export default function CampusMapScreen() {
           );
 
 
-      if (notificationError) {
+      if (
+        notificationError
+      ) {
         throw notificationError;
       }
 
@@ -387,7 +621,9 @@ export default function CampusMapScreen() {
           );
 
 
-      if (friendshipError) {
+      if (
+        friendshipError
+      ) {
         throw friendshipError;
       }
 
@@ -397,7 +633,9 @@ export default function CampusMapScreen() {
           friendshipData ??
           []
         ).map(
-          (friendship) =>
+          (
+            friendship
+          ) =>
             friendship
               .requester_id ===
             user.id
@@ -458,7 +696,9 @@ export default function CampusMapScreen() {
           );
 
 
-      if (locationError) {
+      if (
+        locationError
+      ) {
         throw locationError;
       }
 
@@ -476,12 +716,15 @@ export default function CampusMapScreen() {
         error:
           activityError,
       } =
-        await supabase.rpc(
-          'get_campus_activity'
-        );
+        await supabase
+          .rpc(
+            'get_campus_activity'
+          );
 
 
-      if (activityError) {
+      if (
+        activityError
+      ) {
         throw activityError;
       }
 
@@ -499,7 +742,9 @@ export default function CampusMapScreen() {
           []
         ) as ActivityRow[]
       ).forEach(
-        (row) => {
+        (
+          row
+        ) => {
           newActivity[
             row.location_id
           ] =
@@ -554,11 +799,15 @@ export default function CampusMapScreen() {
                 false,
             }
           )
-          .limit(1)
+          .limit(
+            1
+          )
           .maybeSingle();
 
 
-      if (checkinError) {
+      if (
+        checkinError
+      ) {
         throw checkinError;
       }
 
@@ -601,10 +850,14 @@ export default function CampusMapScreen() {
                 false,
             }
           )
-          .limit(10);
+          .limit(
+            10
+          );
 
 
-      if (momentError) {
+      if (
+        momentError
+      ) {
         throw momentError;
       }
 
@@ -616,7 +869,9 @@ export default function CampusMapScreen() {
 
       const momentIds =
         rawMoments.map(
-          (moment: any) =>
+          (
+            moment
+          ) =>
             moment.id
         );
 
@@ -658,7 +913,9 @@ export default function CampusMapScreen() {
             );
 
 
-        if (error) {
+        if (
+          error
+        ) {
           throw error;
         }
 
@@ -678,7 +935,18 @@ export default function CampusMapScreen() {
       */
 
       let encouragementData:
-        any[] = [];
+        {
+          id: string;
+
+          moment_id: string;
+
+          sender_id: string;
+
+          message: string;
+
+          created_at: string;
+        }[] =
+        [];
 
 
       if (
@@ -716,13 +984,16 @@ export default function CampusMapScreen() {
             );
 
 
-        if (error) {
+        if (
+          error
+        ) {
           throw error;
         }
 
 
         encouragementData =
-          data ?? [];
+          data ??
+          [];
       }
 
 
@@ -737,7 +1008,7 @@ export default function CampusMapScreen() {
           new Set([
             ...rawMoments.map(
               (
-                moment: any
+                moment
               ) =>
                 moment.user_id
             ),
@@ -797,7 +1068,9 @@ export default function CampusMapScreen() {
           publicProfiles ??
           []
         ).forEach(
-          (profile) => {
+          (
+            profile
+          ) => {
             usernameMap[
               profile.user_id
             ] =
@@ -834,7 +1107,7 @@ export default function CampusMapScreen() {
         await Promise.all(
           rawMoments.map(
             async (
-              moment: any
+              moment
             ) => {
               const {
                 data:
@@ -948,18 +1221,20 @@ export default function CampusMapScreen() {
 
 
   function getTotalActive() {
-    return Object.values(
-      activity
-    ).reduce(
-      (
-        total,
-        count
-      ) =>
-        total +
-        count,
+    return Object
+      .values(
+        activity
+      )
+      .reduce(
+        (
+          total,
+          count
+        ) =>
+          total +
+          count,
 
-      0
-    );
+        0
+      );
   }
 
 
@@ -967,7 +1242,9 @@ export default function CampusMapScreen() {
     locationId: string
   ) {
     return moments.filter(
-      (moment) =>
+      (
+        moment
+      ) =>
         moment.location_id ===
         locationId
     ).length;
@@ -980,7 +1257,9 @@ export default function CampusMapScreen() {
     reaction: string
   ) {
     return reactions.filter(
-      (item) =>
+      (
+        item
+      ) =>
         item.moment_id ===
           momentId &&
         item.reaction ===
@@ -993,7 +1272,9 @@ export default function CampusMapScreen() {
     momentId: string
   ) {
     return reactions.find(
-      (reaction) =>
+      (
+        reaction
+      ) =>
         reaction.moment_id ===
           momentId &&
         reaction.user_id ===
@@ -1006,7 +1287,9 @@ export default function CampusMapScreen() {
     momentId: string
   ) {
     return encouragements.find(
-      (encouragement) =>
+      (
+        encouragement
+      ) =>
         encouragement.moment_id ===
           momentId &&
         encouragement.sender_id ===
@@ -1019,7 +1302,9 @@ export default function CampusMapScreen() {
     momentId: string
   ) {
     return encouragements.filter(
-      (encouragement) =>
+      (
+        encouragement
+      ) =>
         encouragement.moment_id ===
         momentId
     );
@@ -1068,7 +1353,9 @@ export default function CampusMapScreen() {
 
       const existing =
         reactions.find(
-          (item) =>
+          (
+            item
+          ) =>
             item.moment_id ===
               momentId &&
             item.user_id ===
@@ -1099,15 +1386,21 @@ export default function CampusMapScreen() {
             );
 
 
-        if (error) {
+        if (
+          error
+        ) {
           throw error;
         }
 
 
         setReactions(
-          (current) =>
+          (
+            current
+          ) =>
             current.filter(
-              (item) =>
+              (
+                item
+              ) =>
                 !(
                   item.moment_id ===
                     momentId &&
@@ -1151,16 +1444,22 @@ export default function CampusMapScreen() {
           );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
 
       setReactions(
-        (current) => {
+        (
+          current
+        ) => {
           const filtered =
             current.filter(
-              (item) =>
+              (
+                item
+              ) =>
                 !(
                   item.moment_id ===
                     momentId &&
@@ -1221,7 +1520,9 @@ export default function CampusMapScreen() {
       ).trim();
 
 
-    if (!message) {
+    if (
+      !message
+    ) {
       Alert.alert(
         'Message required',
 
@@ -1270,7 +1571,9 @@ export default function CampusMapScreen() {
           });
 
 
-      if (error) {
+      if (
+        error
+      ) {
         if (
           error.code ===
           '23505'
@@ -1338,17 +1641,20 @@ export default function CampusMapScreen() {
       const {
         error,
       } =
-        await supabase.rpc(
-          'set_campus_checkin',
+        await supabase
+          .rpc(
+            'set_campus_checkin',
 
-          {
-            p_location_id:
-              location.id,
-          }
-        );
+            {
+              p_location_id:
+                location.id,
+            }
+          );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
@@ -1392,12 +1698,15 @@ export default function CampusMapScreen() {
       const {
         error,
       } =
-        await supabase.rpc(
-          'end_campus_checkin'
-        );
+        await supabase
+          .rpc(
+            'end_campus_checkin'
+          );
 
 
-      if (error) {
+      if (
+        error
+      ) {
         throw error;
       }
 
@@ -1453,7 +1762,9 @@ export default function CampusMapScreen() {
   }
 
 
-  if (loading) {
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -1521,7 +1832,9 @@ export default function CampusMapScreen() {
         showsBuildings
       >
         {locations.map(
-          (location) => {
+          (
+            location
+          ) => {
             const count =
               getActiveCount(
                 location.id
@@ -1614,7 +1927,8 @@ export default function CampusMapScreen() {
             }
           >
             👥 {totalActive}{' '}
-            {totalActive === 1
+            {totalActive ===
+            1
               ? 'student'
               : 'students'}{' '}
             active
@@ -1797,8 +2111,8 @@ export default function CampusMapScreen() {
                   styles.momentsSubtitle
                 }
               >
-                Celebrate other
-                Patriots
+                Live celebrations
+                around GMU
               </Text>
             </View>
 
@@ -1865,7 +2179,9 @@ export default function CampusMapScreen() {
               }
             >
               {moments.map(
-                (moment) => {
+                (
+                  moment
+                ) => {
                   const myReaction =
                     getMyReaction(
                       moment.id
@@ -2742,8 +3058,7 @@ const styles =
       justifyContent:
         'center',
 
-      alignItems:
-        'center',
+      alignItems: 'center',
 
       paddingHorizontal: 7,
 
@@ -3427,7 +3742,8 @@ const styles =
     activityRow: {
       flexDirection: 'row',
 
-      alignItems: 'center',
+      alignItems:
+        'center',
 
       marginTop: 18,
 
@@ -3466,7 +3782,8 @@ const styles =
 
       marginTop: 2,
 
-      textAlign: 'center',
+      textAlign:
+        'center',
     },
 
 
@@ -3567,7 +3884,8 @@ const styles =
 
 
     expirationText: {
-      textAlign: 'center',
+      textAlign:
+        'center',
 
       color: '#9CA3AF',
 

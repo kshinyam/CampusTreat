@@ -1,26 +1,27 @@
 import {
-    useCallback,
-    useState,
+  useCallback,
+  useRef,
+  useState,
 } from 'react';
 
 import {
-    ActivityIndicator,
-    Alert,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 import {
-    router,
-    useFocusEffect,
+  router,
+  useFocusEffect,
 } from 'expo-router';
 
 import {
-    supabase,
+  supabase,
 } from '../lib/supabase';
 
 
@@ -69,28 +70,196 @@ export default function NotificationsScreen() {
     useState(false);
 
 
+  const realtimeRefreshTimer =
+    useRef<
+      ReturnType<
+        typeof setTimeout
+      > | null
+    >(null);
+
+
   useFocusEffect(
     useCallback(() => {
+      let active =
+        true;
+
+
+      let notificationChannel:
+        ReturnType<
+          typeof supabase.channel
+        > | null =
+        null;
+
+
       loadNotifications();
+
+
+      async function connectRealtime() {
+        try {
+          const {
+            data: {
+              user,
+            },
+
+            error:
+              userError,
+          } =
+            await supabase
+              .auth
+              .getUser();
+
+
+          if (
+            userError ||
+            !user ||
+            !active
+          ) {
+            return;
+          }
+
+
+          await supabase
+            .realtime
+            .setAuth();
+
+
+          if (
+            !active
+          ) {
+            return;
+          }
+
+
+          notificationChannel =
+            supabase
+              .channel(
+                `user:${user.id}:notifications`,
+                {
+                  config: {
+                    private:
+                      true,
+                  },
+                }
+              )
+              .on(
+                'broadcast',
+                {
+                  event:
+                    'refresh',
+                },
+                () => {
+                  scheduleRealtimeRefresh();
+                }
+              )
+              .subscribe(
+                (
+                  status,
+                  error
+                ) => {
+                  if (
+                    status ===
+                      'CHANNEL_ERROR' ||
+                    status ===
+                      'TIMED_OUT'
+                  ) {
+                    console.warn(
+                      'Notification Realtime:',
+                      status,
+                      error
+                    );
+                  }
+                }
+              );
+        } catch (
+          error
+        ) {
+          console.warn(
+            'Could not connect notification Realtime:',
+            error
+          );
+        }
+      }
+
+
+      connectRealtime();
+
+
+      return () => {
+        active =
+          false;
+
+
+        if (
+          realtimeRefreshTimer.current
+        ) {
+          clearTimeout(
+            realtimeRefreshTimer.current
+          );
+
+          realtimeRefreshTimer.current =
+            null;
+        }
+
+
+        if (
+          notificationChannel
+        ) {
+          supabase
+            .removeChannel(
+              notificationChannel
+            );
+        }
+      };
     }, [])
   );
+
+
+  function scheduleRealtimeRefresh() {
+    if (
+      realtimeRefreshTimer.current
+    ) {
+      clearTimeout(
+        realtimeRefreshTimer.current
+      );
+    }
+
+
+    realtimeRefreshTimer.current =
+      setTimeout(
+        () => {
+          loadNotifications();
+        },
+
+        250
+      );
+  }
 
 
   async function loadNotifications() {
     try {
       const {
-        data: { user },
-        error: userError,
+        data: {
+          user,
+        },
+
+        error:
+          userError,
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
 
-      if (userError) {
+      if (
+        userError
+      ) {
         throw userError;
       }
 
 
-      if (!user) {
+      if (
+        !user
+      ) {
         router.replace(
           '/login'
         );
@@ -130,7 +299,9 @@ export default function NotificationsScreen() {
           );
 
 
-      if (notificationError) {
+      if (
+        notificationError
+      ) {
         throw notificationError;
       }
 
@@ -144,7 +315,9 @@ export default function NotificationsScreen() {
         Array.from(
           new Set(
             rows.map(
-              (notification) =>
+              (
+                notification
+              ) =>
                 notification.actor_id
             )
           )
@@ -159,7 +332,8 @@ export default function NotificationsScreen() {
 
 
       if (
-        actorIds.length > 0
+        actorIds.length >
+        0
       ) {
         const {
           data:
@@ -184,7 +358,9 @@ export default function NotificationsScreen() {
             );
 
 
-        if (profileError) {
+        if (
+          profileError
+        ) {
           throw profileError;
         }
 
@@ -193,7 +369,9 @@ export default function NotificationsScreen() {
           profileData ??
           []
         ).forEach(
-          (profile) => {
+          (
+            profile
+          ) => {
             usernameMap[
               profile.user_id
             ] =
@@ -206,7 +384,9 @@ export default function NotificationsScreen() {
       const combined:
         NotificationRow[] =
         rows.map(
-          (notification) => ({
+          (
+            notification
+          ) => ({
             ...notification,
 
             actor_username:
@@ -221,28 +401,40 @@ export default function NotificationsScreen() {
       setNotifications(
         combined
       );
-    } catch (error: any) {
+    } catch (
+      error: any
+    ) {
       Alert.alert(
         'Could not load notifications',
+
         error.message
       );
     } finally {
-      setLoading(false);
+      setLoading(
+        false
+      );
 
-      setRefreshing(false);
+
+      setRefreshing(
+        false
+      );
     }
   }
 
 
   async function refresh() {
-    setRefreshing(true);
+    setRefreshing(
+      true
+    );
+
 
     await loadNotifications();
   }
 
 
   async function markRead(
-    notificationId: string
+    notificationId:
+      string
   ) {
     const {
       error,
@@ -261,9 +453,12 @@ export default function NotificationsScreen() {
         );
 
 
-    if (error) {
+    if (
+      error
+    ) {
       Alert.alert(
         'Could not update notification',
+
         error.message
       );
 
@@ -272,9 +467,13 @@ export default function NotificationsScreen() {
 
 
     setNotifications(
-      (current) =>
+      (
+        current
+      ) =>
         current.map(
-          (notification) =>
+          (
+            notification
+          ) =>
             notification.id ===
             notificationId
               ? {
@@ -307,9 +506,12 @@ export default function NotificationsScreen() {
         );
 
 
-    if (error) {
+    if (
+      error
+    ) {
       Alert.alert(
         'Could not update notifications',
+
         error.message
       );
 
@@ -318,9 +520,13 @@ export default function NotificationsScreen() {
 
 
     setNotifications(
-      (current) =>
+      (
+        current
+      ) =>
         current.map(
-          (notification) => ({
+          (
+            notification
+          ) => ({
             ...notification,
 
             is_read:
@@ -357,14 +563,16 @@ export default function NotificationsScreen() {
 
 
     if (
-      differenceMinutes < 1
+      differenceMinutes <
+      1
     ) {
       return 'Just now';
     }
 
 
     if (
-      differenceMinutes < 60
+      differenceMinutes <
+      60
     ) {
       return `${differenceMinutes}m ago`;
     }
@@ -378,31 +586,39 @@ export default function NotificationsScreen() {
 
 
     if (
-      differenceHours < 24
+      differenceHours <
+      24
     ) {
       return `${differenceHours}h ago`;
     }
 
 
-    return date.toLocaleDateString(
-      'en-US',
-      {
-        month: 'short',
+    return date
+      .toLocaleDateString(
+        'en-US',
+        {
+          month:
+            'short',
 
-        day: 'numeric',
-      }
-    );
+          day:
+            'numeric',
+        }
+      );
   }
 
 
   const unreadCount =
     notifications.filter(
-      (notification) =>
+      (
+        notification
+      ) =>
         !notification.is_read
     ).length;
 
 
-  if (loading) {
+  if (
+    loading
+  ) {
     return (
       <View
         style={
@@ -479,10 +695,12 @@ export default function NotificationsScreen() {
               styles.subtitle
             }
           >
-            {unreadCount === 0
+            {unreadCount ===
+            0
               ? 'You are all caught up.'
               : `${unreadCount} unread ${
-                  unreadCount === 1
+                  unreadCount ===
+                  1
                     ? 'notification'
                     : 'notifications'
                 }`}
@@ -539,12 +757,14 @@ export default function NotificationsScreen() {
           >
             When a friend sends you
             encouragement, it will
-            appear here.
+            appear here automatically.
           </Text>
         </View>
       ) : (
         notifications.map(
-          (notification) => (
+          (
+            notification
+          ) => (
             <TouchableOpacity
               key={
                 notification.id
@@ -880,7 +1100,8 @@ const styles =
     emptyText: {
       color: '#6B7280',
 
-      textAlign: 'center',
+      textAlign:
+        'center',
 
       lineHeight: 20,
 
