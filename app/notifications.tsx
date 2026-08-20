@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -24,6 +25,14 @@ import {
   supabase,
 } from '../lib/supabase';
 
+import {
+  useAppTheme,
+} from '../context/ThemeContext';
+
+import type {
+  AppTheme,
+} from '../lib/theme';
+
 
 type NotificationRow = {
   id: string;
@@ -47,6 +56,22 @@ type NotificationRow = {
 
 
 export default function NotificationsScreen() {
+  const {
+    theme,
+  } =
+    useAppTheme();
+
+
+  const styles =
+    useMemo(
+      () =>
+        createStyles(theme),
+      [
+        theme,
+      ]
+    );
+
+
   const [
     notifications,
     setNotifications,
@@ -196,6 +221,7 @@ export default function NotificationsScreen() {
             realtimeRefreshTimer.current
           );
 
+
           realtimeRefreshTimer.current =
             null;
         }
@@ -229,7 +255,6 @@ export default function NotificationsScreen() {
         () => {
           loadNotifications();
         },
-
         250
       );
   }
@@ -263,6 +288,7 @@ export default function NotificationsScreen() {
         router.replace(
           '/login'
         );
+
 
         return;
       }
@@ -406,7 +432,6 @@ export default function NotificationsScreen() {
     ) {
       Alert.alert(
         'Could not load notifications',
-
         error.message
       );
     } finally {
@@ -458,9 +483,9 @@ export default function NotificationsScreen() {
     ) {
       Alert.alert(
         'Could not update notification',
-
         error.message
       );
+
 
       return;
     }
@@ -511,9 +536,9 @@ export default function NotificationsScreen() {
     ) {
       Alert.alert(
         'Could not update notifications',
-
         error.message
       );
+
 
       return;
     }
@@ -538,7 +563,8 @@ export default function NotificationsScreen() {
 
 
   function formatTime(
-    timestamp: string
+    timestamp:
+      string
   ) {
     const date =
       new Date(
@@ -627,7 +653,9 @@ export default function NotificationsScreen() {
       >
         <ActivityIndicator
           size="large"
-          color="#006633"
+          color={
+            theme.colors.primary
+          }
         />
 
         <Text
@@ -658,10 +686,19 @@ export default function NotificationsScreen() {
           onRefresh={
             refresh
           }
+          tintColor={
+            theme.colors.primary
+          }
+          colors={[
+            theme.colors.primary,
+          ]}
         />
       }
     >
       <TouchableOpacity
+        style={
+          styles.backButton
+        }
         onPress={() =>
           router.back()
         }
@@ -671,7 +708,7 @@ export default function NotificationsScreen() {
             styles.backText
           }
         >
-          ← Back
+          {'< Back'}
         </Text>
       </TouchableOpacity>
 
@@ -681,7 +718,19 @@ export default function NotificationsScreen() {
           styles.header
         }
       >
-        <View>
+        <View
+          style={
+            styles.headerText
+          }
+        >
+          <Text
+            style={
+              styles.eyebrow
+            }
+          >
+            SOCIAL
+          </Text>
+
           <Text
             style={
               styles.title
@@ -711,6 +760,9 @@ export default function NotificationsScreen() {
         {unreadCount >
           0 && (
           <TouchableOpacity
+            style={
+              styles.markAllButton
+            }
             onPress={
               markAllRead
             }
@@ -734,13 +786,20 @@ export default function NotificationsScreen() {
             styles.emptyCard
           }
         >
-          <Text
+          <View
             style={
-              styles.emptyEmoji
+              styles.emptyBadge
             }
           >
-            🔔
-          </Text>
+            <Text
+              style={
+                styles.emptyBadgeText
+              }
+            >
+              CLEAR
+            </Text>
+          </View>
+
 
           <Text
             style={
@@ -749,6 +808,7 @@ export default function NotificationsScreen() {
           >
             No notifications yet
           </Text>
+
 
           <Text
             style={
@@ -785,16 +845,26 @@ export default function NotificationsScreen() {
               }
             >
               <View
-                style={
-                  styles.notificationIcon
-                }
+                style={[
+                  styles.notificationIcon,
+
+                  !notification.is_read &&
+                    styles.notificationIconUnread,
+                ]}
               >
                 <Text
                   style={
-                    styles.notificationEmoji
+                    styles.notificationIconText
                   }
                 >
-                  💬
+                  {
+                    notification
+                      .actor_username
+                      .charAt(
+                        0
+                      )
+                      .toUpperCase()
+                  }
                 </Text>
               </View>
 
@@ -845,17 +915,34 @@ export default function NotificationsScreen() {
                 </Text>
 
 
-                <Text
+                <View
                   style={
-                    styles.notificationTime
+                    styles.notificationFooter
                   }
                 >
-                  {
-                    formatTime(
-                      notification.created_at
-                    )
-                  }
-                </Text>
+                  <Text
+                    style={
+                      styles.notificationTime
+                    }
+                  >
+                    {
+                      formatTime(
+                        notification.created_at
+                      )
+                    }
+                  </Text>
+
+
+                  {!notification.is_read && (
+                    <Text
+                      style={
+                        styles.unreadLabel
+                      }
+                    >
+                      NEW
+                    </Text>
+                  )}
+                </View>
               </View>
             </TouchableOpacity>
           )
@@ -866,27 +953,44 @@ export default function NotificationsScreen() {
 }
 
 
-const styles =
-  StyleSheet.create({
+function createStyles(
+  theme:
+    AppTheme
+) {
+  return StyleSheet.create({
     container: {
-      flex: 1,
+      flex:
+        1,
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors.background,
     },
 
 
     content: {
-      padding: 20,
+      width:
+        '100%',
 
-      paddingTop: 60,
+      maxWidth:
+        760,
 
-      paddingBottom: 50,
+      alignSelf:
+        'center',
+
+      padding:
+        20,
+
+      paddingTop:
+        60,
+
+      paddingBottom:
+        50,
     },
 
 
     loadingContainer: {
-      flex: 1,
+      flex:
+        1,
 
       justifyContent:
         'center',
@@ -895,30 +999,43 @@ const styles =
         'center',
 
       backgroundColor:
-        '#F7F8FA',
+        theme.colors.background,
     },
 
 
     loadingText: {
-      marginTop: 12,
+      marginTop:
+        12,
 
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
+    },
+
+
+    backButton: {
+      alignSelf:
+        'flex-start',
     },
 
 
     backText: {
-      color: '#006633',
+      color:
+        theme.colors.primary,
 
-      fontSize: 16,
+      fontSize:
+        16,
 
-      fontWeight: '600',
+      fontWeight:
+        '600',
 
-      marginBottom: 20,
+      marginBottom:
+        20,
     },
 
 
     header: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
 
       justifyContent:
         'space-between',
@@ -926,74 +1043,137 @@ const styles =
       alignItems:
         'flex-end',
 
-      marginBottom: 24,
+      marginBottom:
+        24,
+
+      gap:
+        14,
+    },
+
+
+    headerText: {
+      flex:
+        1,
+    },
+
+
+    eyebrow: {
+      color:
+        theme.colors.primary,
+
+      fontSize:
+        10,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        1.1,
+
+      marginBottom:
+        5,
     },
 
 
     title: {
-      color: '#111827',
+      color:
+        theme.colors.text,
 
-      fontSize: 29,
+      fontSize:
+        29,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
     },
 
 
     subtitle: {
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
 
-      marginTop: 5,
+      marginTop:
+        5,
+    },
+
+
+    markAllButton: {
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        11,
+
+      paddingVertical:
+        7,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primary,
     },
 
 
     markAllText: {
-      color: '#006633',
+      color:
+        theme.colors.primarySoftText,
 
-      fontSize: 13,
+      fontSize:
+        12,
 
-      fontWeight: '700',
-
-      paddingBottom: 2,
+      fontWeight:
+        '700',
     },
 
 
     notificationCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
-      borderRadius: 17,
+      borderRadius:
+        17,
 
-      padding: 16,
+      padding:
+        16,
 
-      flexDirection: 'row',
+      flexDirection:
+        'row',
 
-      marginBottom: 11,
+      marginBottom:
+        11,
 
-      borderWidth: 1,
+      borderWidth:
+        1,
 
       borderColor:
-        '#F3F4F6',
+        theme.colors.border,
     },
 
 
     unreadCard: {
       backgroundColor:
-        '#F0F8F3',
+        theme.colors.primarySoft,
 
       borderColor:
-        '#B7D9C4',
+        theme.colors.primary,
     },
 
 
     notificationIcon: {
-      width: 46,
+      width:
+        46,
 
-      height: 46,
+      height:
+        46,
 
-      borderRadius: 23,
+      borderRadius:
+        23,
 
       backgroundColor:
-        '#E7F3EB',
+        theme.colors.surfaceSecondary,
 
       justifyContent:
         'center',
@@ -1001,22 +1181,47 @@ const styles =
       alignItems:
         'center',
 
-      marginRight: 12,
+      marginRight:
+        12,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
-    notificationEmoji: {
-      fontSize: 22,
+    notificationIconUnread: {
+      backgroundColor:
+        theme.colors.primary,
+
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    notificationIconText: {
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        17,
+
+      fontWeight:
+        '800',
     },
 
 
     notificationContent: {
-      flex: 1,
+      flex:
+        1,
     },
 
 
     notificationTop: {
-      flexDirection: 'row',
+      flexDirection:
+        'row',
 
       alignItems:
         'center',
@@ -1024,87 +1229,176 @@ const styles =
 
 
     notificationTitle: {
-      flex: 1,
+      flex:
+        1,
 
-      color: '#111827',
+      color:
+        theme.colors.text,
 
-      fontSize: 15,
+      fontSize:
+        15,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
     },
 
 
     unreadDot: {
-      width: 9,
+      width:
+        9,
 
-      height: 9,
+      height:
+        9,
 
-      borderRadius: 5,
+      borderRadius:
+        5,
 
       backgroundColor:
-        '#006633',
+        theme.colors.primary,
 
-      marginLeft: 8,
+      marginLeft:
+        8,
     },
 
 
     notificationMessage: {
-      color: '#374151',
+      color:
+        theme.colors.textSecondary,
 
-      fontSize: 14,
+      fontSize:
+        14,
 
-      lineHeight: 20,
+      lineHeight:
+        20,
 
-      marginTop: 6,
+      marginTop:
+        6,
+    },
+
+
+    notificationFooter: {
+      flexDirection:
+        'row',
+
+      alignItems:
+        'center',
+
+      marginTop:
+        8,
     },
 
 
     notificationTime: {
-      color: '#9CA3AF',
+      color:
+        theme.colors.textMuted,
 
-      fontSize: 12,
+      fontSize:
+        12,
+    },
 
-      marginTop: 7,
+
+    unreadLabel: {
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        8,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.6,
+
+      marginLeft:
+        8,
     },
 
 
     emptyCard: {
       backgroundColor:
-        '#FFFFFF',
+        theme.colors.surface,
 
-      borderRadius: 18,
+      borderRadius:
+        18,
 
-      padding: 30,
+      padding:
+        30,
 
       alignItems:
         'center',
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.border,
     },
 
 
-    emptyEmoji: {
-      fontSize: 42,
+    emptyBadge: {
+      backgroundColor:
+        theme.colors.primarySoft,
+
+      borderRadius:
+        999,
+
+      paddingHorizontal:
+        12,
+
+      paddingVertical:
+        7,
+
+      borderWidth:
+        1,
+
+      borderColor:
+        theme.colors.primary,
+    },
+
+
+    emptyBadgeText: {
+      color:
+        theme.colors.primarySoftText,
+
+      fontSize:
+        9,
+
+      fontWeight:
+        '800',
+
+      letterSpacing:
+        0.8,
     },
 
 
     emptyTitle: {
-      fontSize: 19,
+      fontSize:
+        19,
 
-      fontWeight: '700',
+      fontWeight:
+        '700',
 
-      color: '#111827',
+      color:
+        theme.colors.text,
 
-      marginTop: 12,
+      marginTop:
+        12,
     },
 
 
     emptyText: {
-      color: '#6B7280',
+      color:
+        theme.colors.textMuted,
 
       textAlign:
         'center',
 
-      lineHeight: 20,
+      lineHeight:
+        20,
 
-      marginTop: 6,
+      marginTop:
+        6,
     },
   });
+}
