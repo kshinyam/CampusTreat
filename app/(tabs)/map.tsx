@@ -6,6 +6,8 @@ import {
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,7 +24,9 @@ import MapView, {
   Region,
 } from 'react-native-maps';
 
-import { supabase } from '../../lib/supabase';
+import {
+  supabase,
+} from '../../lib/supabase';
 
 
 type CampusLocation = {
@@ -51,14 +55,46 @@ type ActivityRow = {
 };
 
 
+type MomentLocation = {
+  name: string;
+
+  short_name: string;
+};
+
+
+type TreatMoment = {
+  id: string;
+
+  image_path: string;
+
+  caption: string | null;
+
+  created_at: string;
+
+  location_id: string;
+
+  campus_locations:
+    | MomentLocation
+    | null;
+
+  signed_url:
+    | string
+    | null;
+};
+
+
 const GMU_FAIRFAX_REGION: Region = {
-  latitude: 38.8304,
+  latitude:
+    38.8304,
 
-  longitude: -77.3070,
+  longitude:
+    -77.3070,
 
-  latitudeDelta: 0.012,
+  latitudeDelta:
+    0.012,
 
-  longitudeDelta: 0.012,
+  longitudeDelta:
+    0.012,
 };
 
 
@@ -82,6 +118,15 @@ export default function CampusMapScreen() {
 
 
   const [
+    moments,
+    setMoments,
+  ] =
+    useState<
+      TreatMoment[]
+    >([]);
+
+
+  const [
     selectedLocation,
     setSelectedLocation,
   ] =
@@ -97,6 +142,13 @@ export default function CampusMapScreen() {
     useState<string | null>(
       null
     );
+
+
+  const [
+    showMoments,
+    setShowMoments,
+  ] =
+    useState(false);
 
 
   const [
@@ -126,7 +178,9 @@ export default function CampusMapScreen() {
         data: { user },
         error: userError,
       } =
-        await supabase.auth.getUser();
+        await supabase
+          .auth
+          .getUser();
 
 
       if (userError) {
@@ -135,7 +189,9 @@ export default function CampusMapScreen() {
 
 
       if (!user) {
-        router.replace('/login');
+        router.replace(
+          '/login'
+        );
 
         return;
       }
@@ -171,7 +227,8 @@ export default function CampusMapScreen() {
           .order(
             'name',
             {
-              ascending: true,
+              ascending:
+                true,
             }
           );
 
@@ -185,9 +242,10 @@ export default function CampusMapScreen() {
         data: activityData,
         error: activityError,
       } =
-        await supabase.rpc(
-          'get_campus_activity'
-        );
+        await supabase
+          .rpc(
+            'get_campus_activity'
+          );
 
 
       if (activityError) {
@@ -196,7 +254,8 @@ export default function CampusMapScreen() {
 
 
       const now =
-        new Date().toISOString();
+        new Date()
+          .toISOString();
 
 
       const {
@@ -225,7 +284,8 @@ export default function CampusMapScreen() {
           .order(
             'started_at',
             {
-              ascending: false,
+              ascending:
+                false,
             }
           )
           .limit(1)
@@ -245,8 +305,10 @@ export default function CampusMapScreen() {
 
 
       (
-        (activityData ??
-          []) as ActivityRow[]
+        (
+          activityData ??
+          []
+        ) as ActivityRow[]
       ).forEach(
         (row) => {
           newActivity[
@@ -259,9 +321,108 @@ export default function CampusMapScreen() {
       );
 
 
+      /*
+        Load the newest
+        Treat Moments.
+      */
+
+      const {
+        data: momentData,
+        error: momentError,
+      } =
+        await supabase
+          .from(
+            'treat_moments'
+          )
+          .select(
+            `
+            id,
+            image_path,
+            caption,
+            created_at,
+            location_id,
+            campus_locations (
+              name,
+              short_name
+            )
+            `
+          )
+          .order(
+            'created_at',
+            {
+              ascending:
+                false,
+            }
+          )
+          .limit(10);
+
+
+      if (momentError) {
+        throw momentError;
+      }
+
+
+      /*
+        Because the bucket is
+        private, create a temporary
+        signed URL for each image.
+      */
+
+      const momentsWithUrls =
+        await Promise.all(
+          (
+            momentData ??
+            []
+          ).map(
+            async (
+              moment: any
+            ) => {
+              const {
+                data:
+                  signedData,
+
+                error:
+                  signedError,
+              } =
+                await supabase
+                  .storage
+                  .from(
+                    'treat-moments'
+                  )
+                  .createSignedUrl(
+                    moment.image_path,
+                    3600
+                  );
+
+
+              if (
+                signedError
+              ) {
+                console.warn(
+                  'Could not sign Treat Moment image:',
+                  signedError.message
+                );
+              }
+
+
+              return {
+                ...moment,
+
+                signed_url:
+                  signedData
+                    ?.signedUrl ??
+                  null,
+              };
+            }
+          )
+        );
+
+
       setLocations(
-        (locationData ??
-          []) as CampusLocation[]
+        (
+          locationData ??
+          []
+        ) as CampusLocation[]
       );
 
 
@@ -271,8 +432,15 @@ export default function CampusMapScreen() {
 
 
       setMyLocationId(
-        myCheckin?.location_id ??
+        myCheckin
+          ?.location_id ??
           null
+      );
+
+
+      setMoments(
+        momentsWithUrls as
+          TreatMoment[]
       );
     } catch (error: any) {
       Alert.alert(
@@ -297,36 +465,77 @@ export default function CampusMapScreen() {
 
 
   function getTotalActive() {
-    return Object.values(
-      activity
-    ).reduce(
-      (
-        total,
-        count
-      ) =>
-        total + count,
-      0
-    );
+    return Object
+      .values(
+        activity
+      )
+      .reduce(
+        (
+          total,
+          count
+        ) =>
+          total +
+          count,
+        0
+      );
+  }
+
+
+  function getMomentCount(
+    locationId: string
+  ) {
+    return moments.filter(
+      (moment) =>
+        moment.location_id ===
+        locationId
+    ).length;
+  }
+
+
+  function formatMomentTime(
+    timestamp: string
+  ) {
+    const date =
+      new Date(
+        timestamp
+      );
+
+
+    return date
+      .toLocaleDateString(
+        'en-US',
+        {
+          month:
+            'short',
+
+          day:
+            'numeric',
+        }
+      );
   }
 
 
   async function checkIn(
-    location: CampusLocation
+    location:
+      CampusLocation
   ) {
     try {
-      setCheckingIn(true);
+      setCheckingIn(
+        true
+      );
 
 
       const {
         error,
       } =
-        await supabase.rpc(
-          'set_campus_checkin',
-          {
-            p_location_id:
-              location.id,
-          }
-        );
+        await supabase
+          .rpc(
+            'set_campus_checkin',
+            {
+              p_location_id:
+                location.id,
+            }
+          );
 
 
       if (error) {
@@ -352,22 +561,27 @@ export default function CampusMapScreen() {
         error.message
       );
     } finally {
-      setCheckingIn(false);
+      setCheckingIn(
+        false
+      );
     }
   }
 
 
   async function endCheckIn() {
     try {
-      setCheckingIn(true);
+      setCheckingIn(
+        true
+      );
 
 
       const {
         error,
       } =
-        await supabase.rpc(
-          'end_campus_checkin'
-        );
+        await supabase
+          .rpc(
+            'end_campus_checkin'
+          );
 
 
       if (error) {
@@ -388,8 +602,37 @@ export default function CampusMapScreen() {
         error.message
       );
     } finally {
-      setCheckingIn(false);
+      setCheckingIn(
+        false
+      );
     }
+  }
+
+
+  function openLocation(
+    location:
+      CampusLocation
+  ) {
+    setShowMoments(
+      false
+    );
+
+
+    setSelectedLocation(
+      location
+    );
+  }
+
+
+  function openMoments() {
+    setSelectedLocation(
+      null
+    );
+
+
+    setShowMoments(
+      true
+    );
   }
 
 
@@ -429,6 +672,14 @@ export default function CampusMapScreen() {
       : 0;
 
 
+  const selectedMoments =
+    selectedLocation
+      ? getMomentCount(
+          selectedLocation.id
+        )
+      : 0;
+
+
   const isCheckedInHere =
     selectedLocation
       ? myLocationId ===
@@ -443,7 +694,9 @@ export default function CampusMapScreen() {
       }
     >
       <MapView
-        style={styles.map}
+        style={
+          styles.map
+        }
         initialRegion={
           GMU_FAIRFAX_REGION
         }
@@ -476,7 +729,7 @@ export default function CampusMapScreen() {
                     location.longitude,
                 }}
                 onPress={() =>
-                  setSelectedLocation(
+                  openLocation(
                     location
                   )
                 }
@@ -525,7 +778,11 @@ export default function CampusMapScreen() {
           styles.headerCard
         }
       >
-        <View>
+        <View
+          style={
+            styles.headerText
+          }
+        >
           <Text
             style={
               styles.headerTitle
@@ -540,12 +797,14 @@ export default function CampusMapScreen() {
             }
           >
             👥 {totalActive}{' '}
-            {totalActive === 1
+            {totalActive ===
+            1
               ? 'student'
               : 'students'}{' '}
             active
           </Text>
         </View>
+
 
         <TouchableOpacity
           style={
@@ -566,40 +825,297 @@ export default function CampusMapScreen() {
       </View>
 
 
-      {!selectedLocation && (
+      {!selectedLocation &&
+        !showMoments && (
+          <View
+            style={
+              styles.instructionCard
+            }
+          >
+            <Text
+              style={
+                styles.instructionTitle
+              }
+            >
+              Campus activity
+            </Text>
+
+            <Text
+              style={
+                styles.instructionText
+              }
+            >
+              Tap a building to
+              check in or see what
+              is happening around
+              campus.
+            </Text>
+
+
+            <View
+              style={
+                styles.socialButtons
+              }
+            >
+              <TouchableOpacity
+                style={
+                  styles.momentButton
+                }
+                onPress={
+                  openMoments
+                }
+              >
+                <Text
+                  style={
+                    styles.momentButtonText
+                  }
+                >
+                  🎉 Treat Moments
+                </Text>
+              </TouchableOpacity>
+
+
+              <TouchableOpacity
+                style={
+                  styles.shareButton
+                }
+                onPress={() =>
+                  router.push(
+                    '/treat-moment'
+                  )
+                }
+              >
+                <Text
+                  style={
+                    styles.shareButtonText
+                  }
+                >
+                  + Share TREAT
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+
+            <Text
+              style={
+                styles.privacyText
+              }
+            >
+              🔒 Building-level
+              check-ins only. Exact
+              locations are never
+              displayed.
+            </Text>
+          </View>
+        )}
+
+
+      {showMoments && (
         <View
           style={
-            styles.instructionCard
+            styles.momentsPanel
           }
         >
-          <Text
+          <View
             style={
-              styles.instructionTitle
+              styles.momentsHeader
             }
           >
-            Tap a building
-          </Text>
+            <View>
+              <Text
+                style={
+                  styles.momentsTitle
+                }
+              >
+                🎉 Treat Moments
+              </Text>
 
-          <Text
-            style={
-              styles.instructionText
-            }
-          >
-            See campus activity
-            or check in while
-            you're studying.
-          </Text>
+              <Text
+                style={
+                  styles.momentsSubtitle
+                }
+              >
+                Recent celebrations
+                around GMU
+              </Text>
+            </View>
 
-          <Text
+
+            <TouchableOpacity
+              onPress={() =>
+                setShowMoments(
+                  false
+                )
+              }
+            >
+              <Text
+                style={
+                  styles.closeButton
+                }
+              >
+                ✕
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+
+          {moments.length ===
+          0 ? (
+            <View
+              style={
+                styles.noMoments
+              }
+            >
+              <Text
+                style={
+                  styles.noMomentsEmoji
+                }
+              >
+                🎁
+              </Text>
+
+              <Text
+                style={
+                  styles.noMomentsTitle
+                }
+              >
+                No Treat Moments yet
+              </Text>
+
+              <Text
+                style={
+                  styles.noMomentsText
+                }
+              >
+                Be the first to
+                celebrate something
+                you earned.
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={
+                false
+              }
+              contentContainerStyle={
+                styles.momentList
+              }
+            >
+              {moments.map(
+                (moment) => (
+                  <View
+                    key={
+                      moment.id
+                    }
+                    style={
+                      styles.momentCard
+                    }
+                  >
+                    {moment.signed_url ? (
+                      <Image
+                        source={{
+                          uri:
+                            moment.signed_url,
+                        }}
+                        style={
+                          styles.momentImage
+                        }
+                      />
+                    ) : (
+                      <View
+                        style={
+                          styles.imageUnavailable
+                        }
+                      >
+                        <Text>
+                          📷
+                        </Text>
+                      </View>
+                    )}
+
+
+                    <View
+                      style={
+                        styles.momentInfo
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.momentLocation
+                        }
+                        numberOfLines={
+                          1
+                        }
+                      >
+                        📍{' '}
+                        {moment
+                          .campus_locations
+                          ?.short_name ??
+                          'GMU'}
+                      </Text>
+
+                      {moment.caption ? (
+                        <Text
+                          style={
+                            styles.momentCaption
+                          }
+                          numberOfLines={
+                            2
+                          }
+                        >
+                          {
+                            moment.caption
+                          }
+                        </Text>
+                      ) : (
+                        <Text
+                          style={
+                            styles.momentCaption
+                          }
+                        >
+                          TREAT earned!
+                          🎉
+                        </Text>
+                      )}
+
+                      <Text
+                        style={
+                          styles.momentDate
+                        }
+                      >
+                        {
+                          formatMomentTime(
+                            moment.created_at
+                          )
+                        }
+                      </Text>
+                    </View>
+                  </View>
+                )
+              )}
+            </ScrollView>
+          )}
+
+
+          <TouchableOpacity
             style={
-              styles.privacyText
+              styles.fullShareButton
+            }
+            onPress={() =>
+              router.push(
+                '/treat-moment'
+              )
             }
           >
-            🔒 Only your selected
-            building is shared —
-            never your exact
-            location.
-          </Text>
+            <Text
+              style={
+                styles.fullShareButtonText
+              }
+            >
+              + Share Your TREAT
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -641,6 +1157,7 @@ export default function CampusMapScreen() {
               </Text>
             </View>
 
+
             <TouchableOpacity
               onPress={() =>
                 setSelectedLocation(
@@ -674,7 +1191,9 @@ export default function CampusMapScreen() {
                   styles.activityNumber
                 }
               >
-                {selectedCount}
+                {
+                  selectedCount
+                }
               </Text>
 
               <Text
@@ -683,6 +1202,38 @@ export default function CampusMapScreen() {
                 }
               >
                 active now
+              </Text>
+            </View>
+
+
+            <View
+              style={
+                styles.activityDivider
+              }
+            />
+
+
+            <View
+              style={
+                styles.activityStat
+              }
+            >
+              <Text
+                style={
+                  styles.activityNumber
+                }
+              >
+                {
+                  selectedMoments
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.activityLabel
+                }
+              >
+                recent TREATs
               </Text>
             </View>
 
@@ -806,6 +1357,7 @@ const styles =
   StyleSheet.create({
     container: {
       flex: 1,
+
       backgroundColor:
         '#F7F8FA',
     },
@@ -813,15 +1365,20 @@ const styles =
 
     map: {
       width: '100%',
+
       height: '100%',
     },
 
 
     loadingContainer: {
       flex: 1,
+
       justifyContent:
         'center',
-      alignItems: 'center',
+
+      alignItems:
+        'center',
+
       backgroundColor:
         '#F7F8FA',
     },
@@ -829,14 +1386,19 @@ const styles =
 
     loadingText: {
       color: '#6B7280',
+
       marginTop: 12,
     },
 
 
     headerCard: {
-      position: 'absolute',
+      position:
+        'absolute',
+
       top: 55,
+
       left: 18,
+
       right: 18,
 
       backgroundColor:
@@ -858,12 +1420,14 @@ const styles =
       shadowColor:
         '#000000',
 
-      shadowOpacity: 0.12,
+      shadowOpacity:
+        0.12,
 
       shadowRadius: 8,
 
       shadowOffset: {
         width: 0,
+
         height: 3,
       },
 
@@ -871,21 +1435,30 @@ const styles =
     },
 
 
+    headerText: {
+      flex: 1,
+    },
+
+
     headerTitle: {
       fontSize: 20,
+
       fontWeight: '700',
+
       color: '#111827',
     },
 
 
     headerSubtitle: {
       color: '#6B7280',
+
       marginTop: 3,
     },
 
 
     refreshButton: {
       width: 40,
+
       height: 40,
 
       borderRadius: 20,
@@ -896,19 +1469,23 @@ const styles =
       justifyContent:
         'center',
 
-      alignItems: 'center',
+      alignItems:
+        'center',
     },
 
 
     refreshText: {
       fontSize: 24,
+
       color: '#006633',
+
       fontWeight: '600',
     },
 
 
     marker: {
       minWidth: 48,
+
       height: 48,
 
       borderRadius: 24,
@@ -933,12 +1510,14 @@ const styles =
       shadowColor:
         '#000000',
 
-      shadowOpacity: 0.2,
+      shadowOpacity:
+        0.2,
 
       shadowRadius: 4,
 
       shadowOffset: {
         width: 0,
+
         height: 2,
       },
 
@@ -964,6 +1543,7 @@ const styles =
         '#006633',
 
       minWidth: 19,
+
       height: 19,
 
       borderRadius: 10,
@@ -971,7 +1551,8 @@ const styles =
       justifyContent:
         'center',
 
-      alignItems: 'center',
+      alignItems:
+        'center',
 
       marginLeft: 2,
 
@@ -981,16 +1562,21 @@ const styles =
 
     markerCountText: {
       color: '#FFFFFF',
+
       fontSize: 11,
+
       fontWeight: '700',
     },
 
 
     instructionCard: {
-      position: 'absolute',
+      position:
+        'absolute',
 
       left: 18,
+
       right: 18,
+
       bottom: 20,
 
       backgroundColor:
@@ -1003,12 +1589,14 @@ const styles =
       shadowColor:
         '#000000',
 
-      shadowOpacity: 0.12,
+      shadowOpacity:
+        0.12,
 
       shadowRadius: 8,
 
       shadowOffset: {
         width: 0,
+
         height: 3,
       },
 
@@ -1034,22 +1622,278 @@ const styles =
     },
 
 
+    socialButtons: {
+      flexDirection: 'row',
+
+      gap: 10,
+
+      marginTop: 14,
+    },
+
+
+    momentButton: {
+      flex: 1,
+
+      backgroundColor:
+        '#E7F3EB',
+
+      borderRadius: 13,
+
+      paddingVertical: 12,
+
+      alignItems:
+        'center',
+    },
+
+
+    momentButtonText: {
+      color: '#006633',
+
+      fontWeight: '700',
+    },
+
+
+    shareButton: {
+      flex: 1,
+
+      backgroundColor:
+        '#006633',
+
+      borderRadius: 13,
+
+      paddingVertical: 12,
+
+      alignItems:
+        'center',
+    },
+
+
+    shareButtonText: {
+      color: '#FFFFFF',
+
+      fontWeight: '700',
+    },
+
+
     privacyText: {
       color: '#006633',
+
+      fontSize: 12,
+
+      lineHeight: 18,
+
+      marginTop: 11,
+    },
+
+
+    momentsPanel: {
+      position:
+        'absolute',
+
+      left: 12,
+
+      right: 12,
+
+      bottom: 16,
+
+      backgroundColor:
+        '#FFFFFF',
+
+      borderRadius: 20,
+
+      paddingTop: 18,
+
+      paddingBottom: 16,
+
+      shadowColor:
+        '#000000',
+
+      shadowOpacity:
+        0.16,
+
+      shadowRadius: 10,
+
+      shadowOffset: {
+        width: 0,
+
+        height: 4,
+      },
+
+      elevation: 7,
+    },
+
+
+    momentsHeader: {
+      flexDirection: 'row',
+
+      justifyContent:
+        'space-between',
+
+      paddingHorizontal: 18,
+
+      marginBottom: 13,
+    },
+
+
+    momentsTitle: {
+      color: '#111827',
+
+      fontSize: 19,
+
+      fontWeight: '700',
+    },
+
+
+    momentsSubtitle: {
+      color: '#6B7280',
+
+      fontSize: 13,
+
+      marginTop: 2,
+    },
+
+
+    momentList: {
+      paddingHorizontal: 14,
+    },
+
+
+    momentCard: {
+      width: 180,
+
+      backgroundColor:
+        '#F7F8FA',
+
+      borderRadius: 15,
+
+      overflow: 'hidden',
+
+      marginRight: 12,
+    },
+
+
+    momentImage: {
+      width: '100%',
+
+      height: 120,
+    },
+
+
+    imageUnavailable: {
+      width: '100%',
+
+      height: 120,
+
+      backgroundColor:
+        '#E5E7EB',
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+    },
+
+
+    momentInfo: {
+      padding: 11,
+    },
+
+
+    momentLocation: {
+      color: '#006633',
+
+      fontWeight: '700',
+
+      fontSize: 13,
+    },
+
+
+    momentCaption: {
+      color: '#111827',
 
       fontSize: 13,
 
       lineHeight: 18,
 
-      marginTop: 10,
+      marginTop: 5,
+
+      minHeight: 36,
+    },
+
+
+    momentDate: {
+      color: '#9CA3AF',
+
+      fontSize: 11,
+
+      marginTop: 5,
+    },
+
+
+    fullShareButton: {
+      backgroundColor:
+        '#006633',
+
+      borderRadius: 13,
+
+      marginHorizontal: 18,
+
+      marginTop: 14,
+
+      paddingVertical: 13,
+
+      alignItems:
+        'center',
+    },
+
+
+    fullShareButtonText: {
+      color: '#FFFFFF',
+
+      fontWeight: '700',
+    },
+
+
+    noMoments: {
+      alignItems:
+        'center',
+
+      paddingVertical: 20,
+    },
+
+
+    noMomentsEmoji: {
+      fontSize: 34,
+    },
+
+
+    noMomentsTitle: {
+      fontWeight: '700',
+
+      color: '#111827',
+
+      marginTop: 7,
+    },
+
+
+    noMomentsText: {
+      color: '#6B7280',
+
+      marginTop: 4,
+
+      fontSize: 13,
     },
 
 
     locationCard: {
-      position: 'absolute',
+      position:
+        'absolute',
 
       left: 18,
+
       right: 18,
+
       bottom: 20,
 
       backgroundColor:
@@ -1062,12 +1906,14 @@ const styles =
       shadowColor:
         '#000000',
 
-      shadowOpacity: 0.15,
+      shadowOpacity:
+        0.15,
 
       shadowRadius: 10,
 
       shadowOffset: {
         width: 0,
+
         height: 4,
       },
 
@@ -1088,6 +1934,7 @@ const styles =
 
     locationTextArea: {
       flex: 1,
+
       paddingRight: 10,
     },
 
@@ -1131,19 +1978,20 @@ const styles =
 
       borderRadius: 14,
 
-      padding: 14,
+      padding: 12,
     },
 
 
     activityStat: {
-      alignItems: 'center',
+      alignItems:
+        'center',
 
-      minWidth: 70,
+      minWidth: 60,
     },
 
 
     activityNumber: {
-      fontSize: 25,
+      fontSize: 22,
 
       fontWeight: '700',
 
@@ -1154,20 +2002,24 @@ const styles =
     activityLabel: {
       color: '#6B7280',
 
-      fontSize: 12,
+      fontSize: 10,
 
       marginTop: 2,
+
+      textAlign:
+        'center',
     },
 
 
     activityDivider: {
       width: 1,
+
       height: 42,
 
       backgroundColor:
         '#E5E7EB',
 
-      marginHorizontal: 14,
+      marginHorizontal: 9,
     },
 
 
@@ -1179,7 +2031,9 @@ const styles =
     activityMessageText: {
       color: '#374151',
 
-      lineHeight: 19,
+      fontSize: 12,
+
+      lineHeight: 17,
     },
 
 
@@ -1191,7 +2045,8 @@ const styles =
 
       paddingVertical: 15,
 
-      alignItems: 'center',
+      alignItems:
+        'center',
     },
 
 
@@ -1212,7 +2067,8 @@ const styles =
 
       paddingVertical: 13,
 
-      alignItems: 'center',
+      alignItems:
+        'center',
 
       marginBottom: 10,
     },
@@ -1237,7 +2093,8 @@ const styles =
 
       paddingVertical: 13,
 
-      alignItems: 'center',
+      alignItems:
+        'center',
     },
 
 

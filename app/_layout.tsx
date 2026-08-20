@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useState,
+} from 'react';
 
 import {
   ActivityIndicator,
@@ -16,58 +19,120 @@ import type {
   Session,
 } from '@supabase/supabase-js';
 
-import { supabase } from '../lib/supabase';
+import {
+  supabase,
+} from '../lib/supabase';
+
 
 export default function RootLayout() {
-  const [session, setSession] =
-    useState<Session | null>(null);
+  const [
+    session,
+    setSession,
+  ] =
+    useState<
+      Session | null
+    >(null);
 
-  const [loading, setLoading] =
+
+  const [
+    loading,
+    setLoading,
+  ] =
     useState(true);
 
-  const router = useRouter();
-  const segments = useSegments();
+
+  const router =
+    useRouter();
+
+
+  const segments =
+    useSegments();
+
 
   useEffect(() => {
-    supabase.auth
+    supabase
+      .auth
       .getSession()
-      .then(({ data }) => {
-        setSession(data.session);
-        setLoading(false);
-      });
+      .then(
+        ({
+          data,
+        }) => {
+          setSession(
+            data.session
+          );
 
-    const {
-      data: { subscription },
-    } =
-      supabase.auth.onAuthStateChange(
-        (_event, currentSession) => {
-          setSession(currentSession);
+          setLoading(
+            false
+          );
         }
       );
 
+
+    const {
+      data: {
+        subscription,
+      },
+    } =
+      supabase
+        .auth
+        .onAuthStateChange(
+          (
+            _event,
+            currentSession
+          ) => {
+            setSession(
+              currentSession
+            );
+          }
+        );
+
+
     return () => {
-      subscription.unsubscribe();
+      subscription
+        .unsubscribe();
     };
   }, []);
+
 
   useEffect(() => {
     if (loading) {
       return;
     }
 
-    const isInsideTabs =
-      segments[0] === '(tabs)';
 
     const isOnLogin =
-      segments[0] === 'login';
+      segments[0] ===
+      'login';
 
-    if (!session && isInsideTabs) {
-      router.replace('/login');
+
+    /*
+      Every route except login
+      requires authentication.
+
+      This now protects:
+      - tabs
+      - treat-moment
+    */
+
+    if (
+      !session &&
+      !isOnLogin
+    ) {
+      router.replace(
+        '/login'
+      );
+
       return;
     }
 
-    if (session && isOnLogin) {
-      router.replace('/(tabs)');
+
+    if (
+      session &&
+      isOnLogin
+    ) {
+      router.replace(
+        '/(tabs)'
+      );
     }
   }, [
     session,
@@ -76,9 +141,14 @@ export default function RootLayout() {
     router,
   ]);
 
+
   if (loading) {
     return (
-      <View style={styles.loading}>
+      <View
+        style={
+          styles.loading
+        }
+      >
         <ActivityIndicator
           size="large"
           color="#006633"
@@ -87,10 +157,12 @@ export default function RootLayout() {
     );
   }
 
+
   return (
     <Stack
       screenOptions={{
-        headerShown: false,
+        headerShown:
+          false,
       }}
     >
       <Stack.Screen
@@ -100,15 +172,31 @@ export default function RootLayout() {
       <Stack.Screen
         name="(tabs)"
       />
+
+      <Stack.Screen
+        name="treat-moment"
+        options={{
+          presentation:
+            'modal',
+        }}
+      />
     </Stack>
   );
 }
 
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F7F8FA',
-  },
-});
+
+const styles =
+  StyleSheet.create({
+    loading: {
+      flex: 1,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      backgroundColor:
+        '#F7F8FA',
+    },
+  });
