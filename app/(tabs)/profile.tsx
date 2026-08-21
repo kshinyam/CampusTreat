@@ -204,6 +204,13 @@ export default function ProfileScreen() {
 
 
   const [
+    deletingAccount,
+    setDeletingAccount,
+  ] =
+    useState(false);
+
+
+  const [
     savingReminders,
     setSavingReminders,
   ] =
@@ -976,6 +983,51 @@ export default function ProfileScreen() {
   }
 
 
+  function adjustWebReminderTime(
+    minutesToAdd:
+      number
+  ) {
+    const minutesInDay =
+      24 * 60;
+
+
+    const currentMinutes =
+      (
+        reminderHour *
+        60
+      ) +
+      reminderMinute;
+
+
+    const nextMinutes =
+      (
+        currentMinutes +
+        minutesToAdd +
+        minutesInDay
+      ) %
+      minutesInDay;
+
+
+    setReminderHour(
+      Math.floor(
+        nextMinutes /
+        60
+      )
+    );
+
+
+    setReminderMinute(
+      nextMinutes %
+      60
+    );
+
+
+    setReminderTimeChanged(
+      true
+    );
+  }
+
+
   async function saveReminderTime() {
     if (
       !profile
@@ -1130,6 +1182,265 @@ export default function ProfileScreen() {
         false
       );
     }
+  }
+
+
+  async function completeDeleteAccount() {
+    try {
+      setDeletingAccount(
+        true
+      );
+
+
+      const {
+        data: {
+          user,
+        },
+
+        error:
+          userError,
+      } =
+        await supabase
+          .auth
+          .getUser();
+
+
+      if (
+        userError
+      ) {
+        throw userError;
+      }
+
+
+      if (
+        !user
+      ) {
+        router.replace(
+          '/login'
+        );
+
+
+        return;
+      }
+
+
+      const {
+        data:
+          momentImages,
+
+        error:
+          imageListError,
+      } =
+        await supabase
+          .from(
+            'treat_moments'
+          )
+          .select(
+            'image_path'
+          )
+          .eq(
+            'user_id',
+            user.id
+          );
+
+
+      if (
+        imageListError
+      ) {
+        throw imageListError;
+      }
+
+
+      const imagePaths =
+        (
+          momentImages ??
+          []
+        )
+          .map(
+            (
+              moment
+            ) =>
+              moment.image_path
+          )
+          .filter(
+            (
+              imagePath
+            ): imagePath is string =>
+              typeof imagePath ===
+                'string' &&
+              imagePath.length >
+                0
+          );
+
+
+      if (
+        imagePaths.length >
+        0
+      ) {
+        const {
+          error:
+            storageError,
+        } =
+          await supabase
+            .storage
+            .from(
+              'treat-moments'
+            )
+            .remove(
+              imagePaths
+            );
+
+
+        if (
+          storageError
+        ) {
+          throw new Error(
+            `Could not remove your TREAT images: ${storageError.message}`
+          );
+        }
+      }
+
+
+      if (
+        Platform.OS !==
+        'web'
+      ) {
+        try {
+          await cancelGoalDeadlineRemindersAsync();
+        } catch (
+          reminderError
+        ) {
+          console.warn(
+            'Could not cancel goal reminders before account deletion:',
+            reminderError
+          );
+        }
+      }
+
+
+      const {
+        error:
+          deleteError,
+      } =
+        await supabase
+          .rpc(
+            'delete_my_account'
+          );
+
+
+      if (
+        deleteError
+      ) {
+        throw deleteError;
+      }
+
+
+      try {
+        await supabase
+          .auth
+          .signOut();
+      } catch (
+        signOutError
+      ) {
+        console.warn(
+          'Account was deleted, but local sign-out cleanup reported an error:',
+          signOutError
+        );
+      }
+
+
+      router.replace(
+        '/login'
+      );
+    } catch (
+      error: any
+    ) {
+      const message =
+        error?.message ??
+        'Could not delete your account.';
+
+
+      if (
+        Platform.OS ===
+          'web' &&
+        typeof window !==
+          'undefined'
+      ) {
+        window.alert(
+          `Could not delete account\n\n${message}`
+        );
+      } else {
+        Alert.alert(
+          'Could not delete account',
+
+          message
+        );
+      }
+    } finally {
+      setDeletingAccount(
+        false
+      );
+    }
+  }
+
+
+  function deleteAccount() {
+    const message =
+      'Permanently delete your Campus TREAT account, goals, tasks, check-ins, TREAT Moments, reactions, encouragements, and friendships? This cannot be undone.';
+
+
+    if (
+      Platform.OS ===
+      'web'
+    ) {
+      const confirmed =
+        typeof window ===
+        'undefined'
+          ? false
+          : window.confirm(
+              message
+            );
+
+
+      if (
+        confirmed
+      ) {
+        void completeDeleteAccount();
+      }
+
+
+      return;
+    }
+
+
+    Alert.alert(
+      'Delete Account',
+
+      message,
+
+      [
+        {
+          text:
+            'Cancel',
+
+          style:
+            'cancel',
+        },
+
+        {
+          text:
+            'Delete Account',
+
+          style:
+            'destructive',
+
+          onPress:
+            () => {
+              void completeDeleteAccount();
+            },
+        },
+      ]
+    );
   }
 
 
@@ -1997,29 +2308,173 @@ export default function ProfileScreen() {
                 styles.timePickerContainer
               }
             >
-              <DateTimePicker
-                value={
-                  getReminderPickerDate()
-                }
-                mode="time"
-                display={
-                  Platform.OS ===
-                  'ios'
-                    ? 'spinner'
-                    : 'default'
-                }
-                onChange={
-                  changeReminderTime
-                }
-                themeVariant={
-                  isDark
-                    ? 'dark'
-                    : 'light'
-                }
-                textColor={
-                  theme.colors.text
-                }
-              />
+              {Platform.OS ===
+              'web' ? (
+                <View
+                  style={
+                    styles.webTimeEditor
+                  }
+                >
+                  <Text
+                    style={
+                      styles.webTimeValue
+                    }
+                  >
+                    {
+                      formatReminderTime(
+                        reminderHour,
+                        reminderMinute
+                      )
+                    }
+                  </Text>
+
+
+                  <Text
+                    style={
+                      styles.webTimeHelp
+                    }
+                  >
+                    Adjust the reminder
+                    time.
+                  </Text>
+
+
+                  <View
+                    style={
+                      styles.webTimeRow
+                    }
+                  >
+                    <TouchableOpacity
+                      style={
+                        styles.webTimeAdjustButton
+                      }
+                      onPress={() =>
+                        adjustWebReminderTime(
+                          -60
+                        )
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.webTimeAdjustText
+                        }
+                      >
+                        - 1 hour
+                      </Text>
+                    </TouchableOpacity>
+
+
+                    <TouchableOpacity
+                      style={
+                        styles.webTimeAdjustButton
+                      }
+                      onPress={() =>
+                        adjustWebReminderTime(
+                          60
+                        )
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.webTimeAdjustText
+                        }
+                      >
+                        + 1 hour
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+
+                  <View
+                    style={
+                      styles.webTimeRow
+                    }
+                  >
+                    <TouchableOpacity
+                      style={
+                        styles.webTimeAdjustButton
+                      }
+                      onPress={() =>
+                        adjustWebReminderTime(
+                          -5
+                        )
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.webTimeAdjustText
+                        }
+                      >
+                        - 5 min
+                      </Text>
+                    </TouchableOpacity>
+
+
+                    <TouchableOpacity
+                      style={
+                        styles.webTimeAdjustButton
+                      }
+                      onPress={() =>
+                        adjustWebReminderTime(
+                          5
+                        )
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.webTimeAdjustText
+                        }
+                      >
+                        + 5 min
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+
+                  <TouchableOpacity
+                    style={
+                      styles.webTimeDoneButton
+                    }
+                    onPress={() =>
+                      setShowTimePicker(
+                        false
+                      )
+                    }
+                  >
+                    <Text
+                      style={
+                        styles.webTimeDoneText
+                      }
+                    >
+                      Done
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <DateTimePicker
+                  value={
+                    getReminderPickerDate()
+                  }
+                  mode="time"
+                  display={
+                    Platform.OS ===
+                    'ios'
+                      ? 'spinner'
+                      : 'default'
+                  }
+                  onChange={
+                    changeReminderTime
+                  }
+                  themeVariant={
+                    isDark
+                      ? 'dark'
+                      : 'light'
+                  }
+                  textColor={
+                    theme.colors.text
+                  }
+                />
+              )}
             </View>
           )}
 
@@ -2218,11 +2673,74 @@ export default function ProfileScreen() {
           Campus check-ins use
           selected buildings rather
           than your precise GPS
-          location. Other students
-          see aggregate activity
-          counts rather than your
-          exact location.
+          location. While checked in,
+          signed-in students can see
+          your public username and
+          selected building. Exact GPS
+          coordinates are never
+          shared.
         </Text>
+      </View>
+
+
+      <View
+        style={
+          styles.dangerCard
+        }
+      >
+        <Text
+          style={
+            styles.dangerTitle
+          }
+        >
+          Delete account
+        </Text>
+
+        <Text
+          style={
+            styles.dangerText
+          }
+        >
+          Permanently remove your
+          Campus TREAT account,
+          goals, tasks, check-ins,
+          TREAT Moments, reactions,
+          encouragements, and
+          friendships. This cannot
+          be undone.
+        </Text>
+
+        <TouchableOpacity
+          style={[
+            styles.deleteAccountButton,
+
+            deletingAccount &&
+              styles.deleteAccountButtonDisabled,
+          ]}
+          onPress={
+            deleteAccount
+          }
+          disabled={
+            deletingAccount ||
+            signingOut
+          }
+        >
+          {deletingAccount ? (
+            <ActivityIndicator
+              color={
+                theme.colors.danger
+              }
+            />
+          ) : (
+            <Text
+              style={
+                styles.deleteAccountText
+              }
+            >
+              Delete Account
+            </Text>
+          )}
+        </TouchableOpacity>
       </View>
 
 
@@ -2234,7 +2752,8 @@ export default function ProfileScreen() {
           signOut
         }
         disabled={
-          signingOut
+          signingOut ||
+          deletingAccount
         }
       >
         {signingOut ? (
@@ -2950,6 +3469,120 @@ function createStyles(
         'hidden',
 
       marginTop: 8,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.border,
+    },
+
+
+    webTimeEditor: {
+      padding: 14,
+    },
+
+
+    webTimeValue: {
+      color:
+        theme.colors.text,
+
+      fontSize: 24,
+
+      fontWeight:
+        '800',
+
+      textAlign:
+        'center',
+
+      marginBottom: 4,
+    },
+
+
+    webTimeHelp: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize: 12,
+
+      textAlign:
+        'center',
+
+      marginBottom: 14,
+    },
+
+
+    webTimeRow: {
+      flexDirection:
+        'row',
+
+      gap: 10,
+
+      marginBottom: 10,
+    },
+
+
+    webTimeAdjustButton: {
+      flex: 1,
+
+      minHeight: 42,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      paddingHorizontal: 10,
+
+      borderRadius: 10,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.borderStrong,
+
+      backgroundColor:
+        theme.colors.surfaceSecondary,
+    },
+
+
+    webTimeAdjustText: {
+      color:
+        theme.colors.text,
+
+      fontSize: 13,
+
+      fontWeight:
+        '700',
+    },
+
+
+    webTimeDoneButton: {
+      minHeight: 42,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      borderRadius: 10,
+
+      backgroundColor:
+        theme.colors.primary,
+
+      marginTop: 2,
+    },
+
+
+    webTimeDoneText: {
+      color:
+        theme.colors.primaryText,
+
+      fontSize: 13,
+
+      fontWeight:
+        '700',
     },
 
 
@@ -3117,6 +3750,85 @@ function createStyles(
       fontSize: 13,
 
       lineHeight: 19,
+    },
+
+
+    dangerCard: {
+      backgroundColor:
+        theme.colors.dangerSoft,
+
+      borderRadius: 17,
+
+      padding: 17,
+
+      marginBottom: 14,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.danger,
+    },
+
+
+    dangerTitle: {
+      color:
+        theme.colors.danger,
+
+      fontSize: 16,
+
+      fontWeight:
+        '800',
+    },
+
+
+    dangerText: {
+      color:
+        theme.colors.textSecondary,
+
+      fontSize: 13,
+
+      lineHeight: 19,
+
+      marginTop: 6,
+
+      marginBottom: 14,
+    },
+
+
+    deleteAccountButton: {
+      minHeight: 44,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.danger,
+
+      borderRadius: 12,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      backgroundColor:
+        theme.colors.surface,
+    },
+
+
+    deleteAccountButtonDisabled: {
+      opacity: 0.55,
+    },
+
+
+    deleteAccountText: {
+      color:
+        theme.colors.danger,
+
+      fontSize: 14,
+
+      fontWeight:
+        '800',
     },
 
 

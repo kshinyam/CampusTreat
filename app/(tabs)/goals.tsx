@@ -324,6 +324,100 @@ export default function GoalsScreen() {
   }
 
 
+  function getWebDeadlineBase() {
+    const date =
+      newDeadline
+        ? new Date(
+            newDeadline
+          )
+        : new Date();
+
+
+    date.setHours(
+      12,
+      0,
+      0,
+      0
+    );
+
+
+    return date;
+  }
+
+
+  function setWebDeadlineDaysFromToday(
+    daysFromToday:
+      number
+  ) {
+    const date =
+      new Date();
+
+
+    date.setHours(
+      12,
+      0,
+      0,
+      0
+    );
+
+
+    date.setDate(
+      date.getDate() +
+      daysFromToday
+    );
+
+
+    setNewDeadline(
+      date
+    );
+  }
+
+
+  function adjustWebDeadline(
+    daysToAdd:
+      number
+  ) {
+    const date =
+      getWebDeadlineBase();
+
+
+    date.setDate(
+      date.getDate() +
+      daysToAdd
+    );
+
+
+    const today =
+      new Date();
+
+
+    today.setHours(
+      12,
+      0,
+      0,
+      0
+    );
+
+
+    if (
+      date <
+      today
+    ) {
+      setNewDeadline(
+        today
+      );
+
+
+      return;
+    }
+
+
+    setNewDeadline(
+      date
+    );
+  }
+
+
   function getGoalProgress(
     goal: Goal
   ) {
@@ -1759,7 +1853,7 @@ export default function GoalsScreen() {
               styles.inputLabel
             }
           >
-            Deadline
+            Deadline date
           </Text>
 
 
@@ -1798,82 +1892,272 @@ export default function GoalsScreen() {
 
 
           {showDatePicker && (
-            <View
-              style={
-                styles.datePickerContainer
-              }
-            >
-              <DateTimePicker
-                value={
-                  newDeadline ||
-                  new Date()
-                }
-                mode="date"
-                minimumDate={
-                  new Date()
-                }
-                display={
-                  Platform.OS ===
-                  'ios'
-                    ? 'spinner'
-                    : 'default'
-                }
-                themeVariant={
-                  isDark
-                    ? 'dark'
-                    : 'light'
-                }
-                textColor={
-                  theme.colors.text
-                }
-                onChange={(
-                  _event,
-                  selectedDate
-                ) => {
-                  if (
-                    Platform.OS ===
-                    'android'
-                  ) {
-                    setShowDatePicker(
-                      false
-                    );
-                  }
-
-
-                  if (
-                    selectedDate
-                  ) {
-                    setNewDeadline(
-                      selectedDate
-                    );
-                  }
-                }}
-              />
-            </View>
-          )}
-
-
-          {Platform.OS ===
-            'ios' &&
-            showDatePicker && (
-            <TouchableOpacity
-              style={
-                styles.dateDoneButton
-              }
-              onPress={() =>
-                setShowDatePicker(
-                  false
-                )
-              }
-            >
-              <Text
+            <>
+              <View
                 style={
-                  styles.dateDoneText
+                  styles.datePickerContainer
                 }
               >
-                Done
-              </Text>
-            </TouchableOpacity>
+                {Platform.OS ===
+                'web' ? (
+                  <View
+                    style={
+                      styles.webDateEditor
+                    }
+                  >
+                    <Text
+                      style={
+                        styles.webDateValue
+                      }
+                    >
+                      {
+                        formatDate(
+                          getWebDeadlineBase()
+                        )
+                      }
+                    </Text>
+
+
+                    <Text
+                      style={
+                        styles.webDateHelp
+                      }
+                    >
+                      Choose a deadline
+                      date.
+                    </Text>
+
+
+                    <View
+                      style={
+                        styles.webDateQuickRow
+                      }
+                    >
+                      <TouchableOpacity
+                        style={
+                          styles.webDateQuickButton
+                        }
+                        onPress={() =>
+                          setWebDeadlineDaysFromToday(
+                            0
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateQuickText
+                          }
+                        >
+                          Today
+                        </Text>
+                      </TouchableOpacity>
+
+
+                      <TouchableOpacity
+                        style={
+                          styles.webDateQuickButton
+                        }
+                        onPress={() =>
+                          setWebDeadlineDaysFromToday(
+                            1
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateQuickText
+                          }
+                        >
+                          Tomorrow
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+
+                    <View
+                      style={
+                        styles.webDateQuickRow
+                      }
+                    >
+                      <TouchableOpacity
+                        style={
+                          styles.webDateQuickButton
+                        }
+                        onPress={() =>
+                          setWebDeadlineDaysFromToday(
+                            7
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateQuickText
+                          }
+                        >
+                          + 1 week
+                        </Text>
+                      </TouchableOpacity>
+
+
+                      <TouchableOpacity
+                        style={
+                          styles.webDateQuickButton
+                        }
+                        onPress={() =>
+                          setWebDeadlineDaysFromToday(
+                            30
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateQuickText
+                          }
+                        >
+                          + 30 days
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+
+                    <View
+                      style={
+                        styles.webDateQuickRow
+                      }
+                    >
+                      <TouchableOpacity
+                        style={
+                          styles.webDateAdjustButton
+                        }
+                        onPress={() =>
+                          adjustWebDeadline(
+                            -1
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateAdjustText
+                          }
+                        >
+                          - 1 day
+                        </Text>
+                      </TouchableOpacity>
+
+
+                      <TouchableOpacity
+                        style={
+                          styles.webDateAdjustButton
+                        }
+                        onPress={() =>
+                          adjustWebDeadline(
+                            1
+                          )
+                        }
+                      >
+                        <Text
+                          style={
+                            styles.webDateAdjustText
+                          }
+                        >
+                          + 1 day
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+
+                    <TouchableOpacity
+                      style={
+                        styles.webDateDoneButton
+                      }
+                      onPress={() =>
+                        setShowDatePicker(
+                          false
+                        )
+                      }
+                    >
+                      <Text
+                        style={
+                          styles.webDateDoneText
+                        }
+                      >
+                        Done
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <DateTimePicker
+                    value={
+                      newDeadline ||
+                      new Date()
+                    }
+                    mode="date"
+                    minimumDate={
+                      new Date()
+                    }
+                    display={
+                      Platform.OS ===
+                      'ios'
+                        ? 'spinner'
+                        : 'default'
+                    }
+                    themeVariant={
+                      isDark
+                        ? 'dark'
+                        : 'light'
+                    }
+                    textColor={
+                      theme.colors.text
+                    }
+                    onChange={(
+                      _event,
+                      selectedDate
+                    ) => {
+                      if (
+                        Platform.OS ===
+                        'android'
+                      ) {
+                        setShowDatePicker(
+                          false
+                        );
+                      }
+
+
+                      if (
+                        selectedDate
+                      ) {
+                        setNewDeadline(
+                          selectedDate
+                        );
+                      }
+                    }}
+                  />
+                )}
+              </View>
+
+
+              {Platform.OS ===
+                'ios' && (
+                <TouchableOpacity
+                  style={
+                    styles.dateDoneButton
+                  }
+                  onPress={() =>
+                    setShowDatePicker(
+                      false
+                    )
+                  }
+                >
+                  <Text
+                    style={
+                      styles.dateDoneText
+                    }
+                  >
+                    Done
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </>
           )}
 
 
@@ -2850,6 +3134,153 @@ function createStyles(
 
       overflow:
         'hidden',
+    },
+
+
+    webDateEditor: {
+      paddingHorizontal: 14,
+
+      paddingVertical: 10,
+    },
+
+
+    webDateValue: {
+      color:
+        theme.colors.text,
+
+      fontSize: 21,
+
+      fontWeight:
+        '800',
+
+      textAlign:
+        'center',
+    },
+
+
+    webDateHelp: {
+      color:
+        theme.colors.textMuted,
+
+      fontSize: 12,
+
+      textAlign:
+        'center',
+
+      marginTop: 4,
+
+      marginBottom: 14,
+    },
+
+
+    webDateQuickRow: {
+      flexDirection:
+        'row',
+
+      gap: 10,
+
+      marginBottom: 10,
+    },
+
+
+    webDateQuickButton: {
+      flex: 1,
+
+      minHeight: 42,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      borderRadius: 10,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.borderStrong,
+
+      backgroundColor:
+        theme.colors.surfaceSecondary,
+
+      paddingHorizontal: 10,
+    },
+
+
+    webDateQuickText: {
+      color:
+        theme.colors.text,
+
+      fontSize: 13,
+
+      fontWeight:
+        '700',
+    },
+
+
+    webDateAdjustButton: {
+      flex: 1,
+
+      minHeight: 42,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      borderRadius: 10,
+
+      borderWidth: 1,
+
+      borderColor:
+        theme.colors.primary,
+
+      backgroundColor:
+        theme.colors.surface,
+
+      paddingHorizontal: 10,
+    },
+
+
+    webDateAdjustText: {
+      color:
+        theme.colors.primary,
+
+      fontSize: 13,
+
+      fontWeight:
+        '700',
+    },
+
+
+    webDateDoneButton: {
+      minHeight: 42,
+
+      alignItems:
+        'center',
+
+      justifyContent:
+        'center',
+
+      borderRadius: 10,
+
+      backgroundColor:
+        theme.colors.primary,
+
+      marginTop: 2,
+    },
+
+
+    webDateDoneText: {
+      color:
+        theme.colors.primaryText,
+
+      fontSize: 13,
+
+      fontWeight:
+        '700',
     },
 
 
